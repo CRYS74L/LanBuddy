@@ -604,6 +604,35 @@ public sealed partial class XiaomiRouterClient : IDisposable
         return document;
     }
 
+    // Absence is inconclusive for wired devices, mesh clients and older routers.
+    internal async Task<HashSet<string>> ReadWirelessAssociationsAsync(CancellationToken token)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromMilliseconds(400));
+        try
+        {
+            using var doc = await GetApiDocumentAsync("api/xqnetwork/wifi_connect_devices", timeout.Token)
+                .ConfigureAwait(false);
+            var root = doc.RootElement;
+            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("list", out var list)
+                && list.ValueKind == JsonValueKind.Array)
+            {
+                return list.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.Object)
+                    .Select(item => NormalizeMac(GetString(item, "mac")).Replace('-', ':'))
+                    .Where(mac => mac.Length == 17 && System.Net.NetworkInformation.PhysicalAddress.TryParse(mac, out _))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            }
+            System.Diagnostics.Trace.TraceWarning("Wireless association list missing.");
+        }
+        catch (Exception ex) when (!token.IsCancellationRequested &&
+            ex is RouterApiException or OperationCanceledException or InvalidOperationException)
+        {
+            System.Diagnostics.Trace.TraceWarning("Wireless association query failed: {0}", ex.GetType().Name);
+        }
+        token.ThrowIfCancellationRequested();
+        return new(StringComparer.OrdinalIgnoreCase);
+    }
+
     private async Task<JsonDocument> GetTrafficStatisticsAsync(CancellationToken cancellationToken)
     {
         try { return await GetApiDocumentAsync("api/xqnetwork/devices_statistics", cancellationToken); }

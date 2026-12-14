@@ -361,7 +361,7 @@ public sealed class MonitoringService : IDisposable
         }
 
         var observedAt = DateTimeOffset.Now;
-        var verified = await _repository.VerifyMissingAsync(snapshots, cancellationToken).ConfigureAwait(false);
+        var verified = await _repository.VerifyMissingAsync(snapshots, _routerClient, cancellationToken).ConfigureAwait(false);
         var update = await _repository.ApplyPollAsync(
             snapshots,
             observedAt,

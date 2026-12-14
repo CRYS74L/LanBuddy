@@ -260,7 +260,7 @@ public sealed class DeviceRepository
     }
 
     internal async Task<HashSet<string>> VerifyMissingAsync(
-        IReadOnlyList<DeviceSnapshot> snapshots, CancellationToken token)
+        IReadOnlyList<DeviceSnapshot> snapshots, XiaomiRouterClient router, CancellationToken token)
     {
         var online = snapshots.Where(s => s.IsOnline).Select(s => s.MacAddress)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -269,13 +269,15 @@ public sealed class DeviceRepository
         try
         {
             candidates = _state.Devices.Values
-                .Where(p => p.HasObservedState && p.LastKnownOnline && !online.Contains(p.MacAddress)
-                    && !string.IsNullOrWhiteSpace(p.LastIpAddress))
+                .Where(p => p.HasObservedState && p.LastKnownOnline && !online.Contains(p.MacAddress))
                 .Select(p => (p.MacAddress, p.LastIpAddress)).ToArray();
         }
         finally { _gate.Release(); }
 
+        if (candidates.Length == 0) return new(StringComparer.OrdinalIgnoreCase);
+        var wireless = await router.ReadWirelessAssociationsAsync(token).ConfigureAwait(false);
         var replies = await Task.WhenAll(candidates.Select(async p =>
+            wireless.Contains(p.Mac.Replace('-', ':')) ||
             await LocalPresence.ConfirmAsync(p.Ip, p.Mac, token).ConfigureAwait(false)
                 ? p.Mac : null)).ConfigureAwait(false);
         return replies.OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);

@@ -3797,17 +3797,32 @@ async Task<int> RunOfflineConfirmationRegressionAsync()
             [Snapshot(true)],
             now.AddSeconds(5));
 
-        var verified = new HashSet<string> { Snapshot(true).MacAddress };
+        var handler = new WirelessListHandler();
+        using var router = new XiaomiRouterClient(new System.Net.Http.HttpClient(handler));
+        router.Configure("http://router-test.invalid", "synthetic");
+        typeof(XiaomiRouterClient).GetField("_token", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(router, "test");
+        await repository.VerifyMissingAsync([Snapshot(true)], router, default);
+        if (handler.Calls != 0) throw new Exception("Unnecessary wireless poll");
         for (var second = 6; second <= 16; second++)
         {
+            DeviceSnapshot[] frame = second % 2 == 0 ? [Snapshot(false) with { IpAddress = "" }] : [];
+            var verified = await repository.VerifyMissingAsync(frame, router, default);
             var held = await repository.ApplyPollAsync(
-                second % 2 == 0 ? [Snapshot(false) with { IpAddress = "" }] : [],
+                frame,
                 now.AddSeconds(second), verifiedOnline: verified);
             var profile = held.Devices.Single().Profile;
             if (!profile.LastKnownOnline || held.Transitions.Count != 0 ||
                 profile.HasFreshUploadGraphSample || profile.HasFreshDownloadGraphSample ||
                 profile.LastIpAddress != Snapshot(true).IpAddress)
                 throw new InvalidOperationException("本机已确认在线时不应中断会话或生成流量。");
+        }
+        if (handler.Calls != 11) throw new Exception("Missing association check");
+        foreach (var body in new[] { """{"list":[]}""", """{"code":500}""", "invalid" })
+        {
+            handler.Body = body;
+            if ((await router.ReadWirelessAssociationsAsync(default)).Count != 0)
+                throw new Exception("Stale wireless association");
         }
         await repository.ApplyPollAsync([], now.AddSeconds(17));
         var lost = await repository.ApplyPollAsync([], now.AddSeconds(20));
