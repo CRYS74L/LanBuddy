@@ -3754,6 +3754,13 @@ async Task<int> RunRealtimeRateRegressionAsync()
 
 async Task<int> RunOfflineConfirmationRegressionAsync()
 {
+    var expected = System.Net.NetworkInformation.PhysicalAddress.Parse("02-01-02-03-04-05");
+    const ulong answer = 0x050403020102UL;
+    if (!LocalPresence.MatchesFreshReply(0, 6, answer, expected) ||
+        LocalPresence.MatchesFreshReply(67, 6, answer, expected) ||
+        LocalPresence.MatchesFreshReply(0, 5, answer, expected) ||
+        LocalPresence.MatchesFreshReply(0, 6, answer + 1, expected))
+        throw new InvalidOperationException("地址解析结果必须成功且完整匹配原设备。");
     var directory = Path.Combine(
         Path.GetTempPath(),
         "LanPod.Tests",
