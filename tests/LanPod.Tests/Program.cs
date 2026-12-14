@@ -3790,6 +3790,23 @@ async Task<int> RunOfflineConfirmationRegressionAsync()
             [Snapshot(true)],
             now.AddSeconds(5));
 
+        var verified = new HashSet<string> { Snapshot(true).MacAddress };
+        for (var second = 6; second <= 16; second++)
+        {
+            var held = await repository.ApplyPollAsync(
+                second % 2 == 0 ? [Snapshot(false) with { IpAddress = "" }] : [],
+                now.AddSeconds(second), verifiedOnline: verified);
+            var profile = held.Devices.Single().Profile;
+            if (!profile.LastKnownOnline || held.Transitions.Count != 0 ||
+                profile.HasFreshUploadGraphSample || profile.HasFreshDownloadGraphSample ||
+                profile.LastIpAddress != Snapshot(true).IpAddress)
+                throw new InvalidOperationException("本机已确认在线时不应中断会话或生成流量。");
+        }
+        await repository.ApplyPollAsync([], now.AddSeconds(17));
+        var lost = await repository.ApplyPollAsync([], now.AddSeconds(20));
+        if (lost.Transitions is not [{ IsOnline: false }])
+            throw new InvalidOperationException("本机确认失效后仍须正常离线。");
+
         var passed =
             firstOfflineEvidence.Devices.Single().Profile.LastKnownOnline &&
             firstOfflineEvidence.Transitions.Count == 0 &&

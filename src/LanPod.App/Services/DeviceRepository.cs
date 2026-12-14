@@ -259,11 +259,34 @@ public sealed class DeviceRepository
             _state.Settings.NotifyWhenNewDeviceOnline = notificationOverride == 1;
     }
 
+    internal async Task<HashSet<string>> VerifyMissingAsync(
+        IReadOnlyList<DeviceSnapshot> snapshots, CancellationToken token)
+    {
+        var online = snapshots.Where(s => s.IsOnline).Select(s => s.MacAddress)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        (string Mac, string Ip)[] candidates;
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            candidates = _state.Devices.Values
+                .Where(p => p.HasObservedState && p.LastKnownOnline && !online.Contains(p.MacAddress)
+                    && !string.IsNullOrWhiteSpace(p.LastIpAddress))
+                .Select(p => (p.MacAddress, p.LastIpAddress)).ToArray();
+        }
+        finally { _gate.Release(); }
+
+        var replies = await Task.WhenAll(candidates.Select(async p =>
+            await LocalPresence.ConfirmAsync(p.Ip, p.Mac, token).ConfigureAwait(false)
+                ? p.Mac : null)).ConfigureAwait(false);
+        return replies.OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
     public async Task<MonitorUpdate> ApplyPollAsync(
         IReadOnlyList<DeviceSnapshot> snapshots,
         DateTimeOffset now,
         CancellationToken cancellationToken = default,
-        double? routerIntervalSeconds = null)
+        double? routerIntervalSeconds = null,
+        IReadOnlySet<string>? verifiedOnline = null)
     {
         await _gate.WaitAsync(cancellationToken);
         try
@@ -338,7 +361,7 @@ public sealed class DeviceRepository
                 {
                     effectiveOnline = ResolveEffectiveOnlineState(
                         profile,
-                        snapshot.IsOnline,
+                        snapshot.IsOnline || (wasOnline && verifiedOnline?.Contains(snapshot.MacAddress) == true),
                         now,
                         displayName,
                         transitions);
@@ -347,7 +370,8 @@ public sealed class DeviceRepository
                 profile.LastSeenAt = now;
                 profile.LastRouterName = snapshot.RouterName;
                 profile.LastOriginalName = snapshot.OriginalName;
-                profile.LastIpAddress = snapshot.IpAddress;
+                if (snapshot.IsOnline || !effectiveOnline)
+                    profile.LastIpAddress = snapshot.IpAddress;
                 profile.LastConnectionType = snapshot.ConnectionType;
 
                 // raw online=false 的这一帧没有资格改写流量数据，即便我们
@@ -434,7 +458,7 @@ public sealed class DeviceRepository
                     profile.LastConnectionType);
                 ResolveEffectiveOnlineState(
                     profile,
-                    reportedOnline: false,
+                    reportedOnline: verifiedOnline?.Contains(profile.MacAddress) == true,
                     now,
                     GetDisplayName(profile, identity),
                     transitions);

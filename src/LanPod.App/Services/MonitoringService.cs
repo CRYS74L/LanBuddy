@@ -360,11 +360,13 @@ public sealed class MonitoringService : IDisposable
             await _repository.UpdateRefreshIntervalAsync(interval, cancellationToken).ConfigureAwait(false);
         }
 
+        var observedAt = DateTimeOffset.Now;
+        var verified = await _repository.VerifyMissingAsync(snapshots, cancellationToken).ConfigureAwait(false);
         var update = await _repository.ApplyPollAsync(
             snapshots,
-            DateTimeOffset.Now,
+            observedAt,
             cancellationToken,
-            _samplingCadence.IntervalSeconds).ConfigureAwait(false);
+            _samplingCadence.IntervalSeconds, verified).ConfigureAwait(false);
         _publishTraffic = newFrame || !_hasObservedTrafficFrame && update.Devices.Any(d =>
             d.Profile.HasFreshUploadGraphSample || d.Profile.HasFreshDownloadGraphSample);
 
