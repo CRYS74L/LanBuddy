@@ -178,13 +178,13 @@ internal static class TrafficMotionRegression
         chart.DeviceKey = "refresh-duration";
         chart.RangeMinutes = 1;
         var now = DateTimeOffset.Now;
-        var samples = new[] { new TrafficSample(now.AddSeconds(-22), 0, 0), new(now.AddSeconds(-17), 0, 30000),
-            new(now.AddSeconds(-12), 0, 5000), new(now.AddSeconds(-7), 0, 45000) };
+        var samples = new[] { new TrafficSample(now.AddSeconds(-20), 0, 0), new(now.AddSeconds(-15), 0, 30000),
+            new(now.AddSeconds(-10), 0, 5000), new(now.AddSeconds(-5), 0, 45000) };
         chart.Samples = samples; Pump(700);
         var series = typeof(TrafficChart).GetField("_downloadSeries", PrivateInstance)!.GetValue(chart)!;
         EChartsCurve.Segment[] Segments() => (EChartsCurve.Segment[])series.GetType().GetField("_currentSegments", PrivateInstance)!.GetValue(series)!;
         var beforeAppend = Segments();
-        chart.Samples = samples.Append(new TrafficSample(now.AddSeconds(-2), 0, 80000)).ToArray();
+        chart.Samples = samples.Append(new TrafficSample(now, 0, 80000)).ToArray();
         Pump(700); var middle = Segments();
         // Repeated metadata delivery must not restart an unchanged curve.
         chart.Samples = chart.Samples.ToArray();

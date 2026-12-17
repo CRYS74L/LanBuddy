@@ -4,18 +4,33 @@ namespace LanPod.Controls;
 
 internal static class SampleCurve
 {
-    // Each measured interval is final on arrival. Horizontal tangents at both
-    // knots allow any subsequent direction without overshoot or a retroactive edit.
-    internal static EChartsCurve.Segment[] Build(IReadOnlyList<Point> points)
+    // The weighted harmonic slope is shared by both sides of a knot.
+    // Only flat intervals and genuine extrema need a horizontal interior tangent.
+    internal static EChartsCurve.Segment[] Build(IReadOnlyList<Point> points, bool live = false)
     {
-        if (points.Count < 2) return [];
-        var segments = new EChartsCurve.Segment[points.Count - 1];
-        for (var i = 1; i < points.Count; i++)
+        // A segment becomes immutable as soon as both knot slopes are known.
+        // Keep the newest point as lookahead until the next measurement.
+        var count = Math.Max(0, points.Count - (live ? 2 : 1));
+        var segments = new EChartsCurve.Segment[count];
+        var slope = 0d;
+        for (var i = 1; i <= count; i++)
         {
             var a = points[i - 1]; var b = points[i];
-            // Short handles keep a sustained rise close to a straight line.
-            var handle = (b.X - a.X) / 4;
-            segments[i - 1] = new(a, new(a.X + handle, a.Y), new(b.X - handle, b.Y), b);
+            var h = b.X - a.X;
+            var nextSlope = 0d;
+            if (i + 1 < points.Count)
+            {
+                var c = points[i + 1];
+                var k = c.X - b.X;
+                var left = (b.Y - a.Y) / h; var right = (c.Y - b.Y) / k;
+                if (left * right > 0)
+                    nextSlope = 3 * (h + k) / ((h + 2 * k) / left + (2 * h + k) / right);
+            }
+            // Linear time parameter: the second derivative is affine, so
+            // a measured interval can have at most one inflection.
+            segments[i - 1] = new(a, new(a.X + h / 3, a.Y + slope * h / 3),
+                new(b.X - h / 3, b.Y - nextSlope * h / 3), b);
+            slope = nextSlope;
         }
         return segments;
     }

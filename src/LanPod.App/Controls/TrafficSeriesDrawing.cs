@@ -29,6 +29,7 @@ internal sealed class TrafficSeriesDrawing
     private EChartsCurve.Segment[] _currentSegments = [];
     private EChartsCurve.Segment[] _drawnSegments = [];
     private bool _geometryDirty;
+    private double? _baseOffset;
     private double _visibleStart = double.NegativeInfinity, _visibleEnd = double.PositiveInfinity;
     private int _firstDrawn = -1, _lastDrawn = -1;
     private Pen? _pen;
@@ -50,21 +51,25 @@ internal sealed class TrafficSeriesDrawing
         _drawing.Children.Add(_dotsDrawing);
     }
 
-    internal void SetSamples(IReadOnlyList<TrafficSample> samples, DateTimeOffset origin)
+    internal void SetSamples(IReadOnlyList<TrafficSample> samples, DateTimeOffset origin, bool live = false)
     {
         var runs = new List<Point[]>();
         var run = new List<Point>();
         foreach (var sample in samples)
         {
-            if (sample.StartsNewSegment && run.Count > 0) { runs.Add(run.ToArray()); run.Clear(); }
-            if (_isUpload ? sample.HasUploadSample : sample.HasDownloadSample)
+            var measured = _isUpload ? sample.HasUploadSample : sample.HasDownloadSample;
+            if ((sample.StartsNewSegment || !measured) && run.Count > 0) { runs.Add(run.ToArray()); run.Clear(); }
+            if (measured)
                 run.Add(new Point((sample.Timestamp - origin).TotalSeconds,
                     -(_isUpload ? sample.UploadBytesPerSecond : sample.DownloadBytesPerSecond) / 1024d));
         }
         if (run.Count > 0) runs.Add(run.ToArray());
         _runs = runs.ToArray();
+        var open = live && _runs.Length > 0 && _runs[^1].Length > 1 &&
+            _runs[^1][^1].X == (samples[^1].Timestamp - origin).TotalSeconds;
+        _currentSegments = _runs.SelectMany(run => SampleCurve.Build(run, open && run == _runs[^1])).ToArray();
+        if (open) _runs[^1] = _runs[^1][..^1];
         _points = _runs.SelectMany(run => run).ToArray();
-        _currentSegments = _runs.SelectMany(run => SampleCurve.Build(run)).ToArray();
         _geometryDirty = true;
     }
 
@@ -72,10 +77,10 @@ internal sealed class TrafficSeriesDrawing
     {
         var first = 0;
         while (first < _currentSegments.Length && _currentSegments[first].End.X < _visibleStart) first++;
-        first = Math.Max(0, first - 1);
+        first = Math.Max(0, first - 2);
         var last = first;
         while (last < _currentSegments.Length && _currentSegments[last].Start.X <= _visibleEnd) last++;
-        last = Math.Min(_currentSegments.Length, last + 1);
+        last = Math.Min(_currentSegments.Length, last + 3);
         if (!_geometryDirty && first == _firstDrawn && last == _lastDrawn) return;
         _geometryDirty = false; _firstDrawn = first; _lastDrawn = last;
         var visibleSegments = _currentSegments.AsSpan(first, last - first);
@@ -115,8 +120,11 @@ internal sealed class TrafficSeriesDrawing
         // offset on Geometry.Transform dirties both paths and retessellates all
         // ten minutes of curves on every frame, even with unchanged samples.
         var matrix = _transform.Matrix;
-        _timelineTranslation.X = _externalTranslation ? 0 : matrix.OffsetX;
-        matrix.OffsetX = 0;
+        // Keep the initial pixel origin in the matrix. Translating by only
+        // the scroll delta avoids extra rounding at fractional DPI.
+        var origin = _baseOffset ??= _externalTranslation ? 0 : matrix.OffsetX;
+        _timelineTranslation.X = _externalTranslation ? 0 : matrix.OffsetX - origin;
+        matrix.OffsetX = origin;
         if (_geometryTransform.Matrix != matrix) _geometryTransform.Matrix = matrix;
         var color = ((SolidColorBrush)brush).Color;
         if (_pen is null || color != _color || top != _top || bottom != _bottom)

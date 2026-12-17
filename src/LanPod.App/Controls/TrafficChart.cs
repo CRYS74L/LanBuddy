@@ -103,6 +103,7 @@ public sealed class TrafficChart : FrameworkElement
     private IReadOnlyList<TrafficSample> _renderSamples = Array.Empty<TrafficSample>();
     private bool _hasRenderSamples;
     private bool _sourceChanged = true;
+    private bool _seriesDirty;
     private readonly Dictionary<DateTimeOffset, int> _sampleIndexes = new();
     private readonly MatrixTransform _plotTransform = new();
     private readonly TrafficSeriesDrawing _downloadSeries;
@@ -242,12 +243,10 @@ public sealed class TrafficChart : FrameworkElement
         if (!_sourceChanged) return;
         _renderSamples = (Samples ?? Array.Empty<TrafficSample>()).Where(s => !s.IsPlaceholder)
             .GroupBy(s => s.Timestamp).Select(g => g.Last()).OrderBy(s => s.Timestamp).ToArray();
-        _samplingClock.Observe(_renderSamples);
+        _seriesDirty = true;
         _sampleIndexes.Clear();
         for (var i = 0; i < _renderSamples.Count; i++) _sampleIndexes.Add(_renderSamples[i].ReceivedAt ?? _renderSamples[i].Timestamp, i);
         _sampleOrigin = _renderSamples.Count == 0 ? DateTimeOffset.Now : _renderSamples[0].Timestamp;
-        _downloadSeries.SetSamples(_renderSamples, _sampleOrigin);
-        _uploadSeries.SetSamples(_renderSamples, _sampleOrigin);
         _hasRenderSamples = true;
         _sourceChanged = false;
     }
@@ -338,10 +337,14 @@ public sealed class TrafficChart : FrameworkElement
         _presentationClock.Observe(now.ToUnixTimeMilliseconds() / 1000d,
             SampleIntervalSeconds, frameTime);
         var wall = _presentationClock.Read(frameTime);
-        var minimumPhase = source.Count == 0 ? double.NegativeInfinity : source[^1].Timestamp.ToUnixTimeMilliseconds() / 1000d - wall;
-        now = DateTimeOffset.FromUnixTimeMilliseconds((long)((wall +
-            _samplingClock.Read(frameTime, minimumPhase)) * 1000)).ToOffset(now.Offset);
-        if (source.Count > 0 && source[^1].Timestamp > now) now = source[^1].Timestamp;
+        var wasLive = _samplingClock.Live;
+        now = _samplingClock.Read(source, wall, frameTime, SampleIntervalSeconds);
+        if (_seriesDirty || wasLive != _samplingClock.Live)
+        {
+            _downloadSeries.SetSamples(source, _sampleOrigin, _samplingClock.Live);
+            _uploadSeries.SetSamples(source, _sampleOrigin, _samplingClock.Live);
+            _seriesDirty = false;
+        }
         _presentationTime = now;
         if (_hoveredTimestamp is { } hovered)
             _hoveredIndex = _sampleIndexes.GetValueOrDefault(hovered, -1);

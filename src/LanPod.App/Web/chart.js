@@ -182,26 +182,34 @@ export function prepareTrafficData(samples) {
   }
   return [...byTime.values()].sort((a,b)=>a.time-b.time);
 }
-// Local horizontal-handle Bezier segments match SampleCurve.Build. Appending a
-// measurement cannot change either control of a previously drawn interval.
-export function sampleSegments(points) {
+// Same shape-preserving slopes as SampleCurve.Build.
+export function sampleSegments(points,live=false) {
   const segments=[];
-  for(let i=1;i<points.length;i++){
-    const a=points[i-1],b=points[i],handle=(b[0]-a[0])/4;
-    segments.push([a,[a[0]+handle,a[1]],[b[0]-handle,b[1]],b]);
+  let slope=0;
+  for(let i=1;i<points.length-(live?1:0);i++){
+    const a=points[i-1],b=points[i],c=points[i+1],h=b[0]-a[0];
+    let next=0;
+    if(c){
+      const k=c[0]-b[0],left=(b[1]-a[1])/h,right=(c[1]-b[1])/k;
+      if(left*right>0)next=3*(h+k)/((h+2*k)/left+(2*h+k)/right);
+    }
+    segments.push([a,[a[0]+h/3,a[1]+slope*h/3],[b[0]-h/3,b[1]-next*h/3],b]);
+    slope=next;
   }
   return segments;
 }
 
-export function trafficSeries(samples, direction, x, y, bottom) {
+export function trafficSeries(samples, direction, x, y, bottom, live=false) {
   const runs=[];let run=[];
   for(const sample of samples){
-    if(sample.startsNewSegment&&run.length){runs.push(run);run=[];}
+    if((sample.startsNewSegment||!sample.placeholder&&sample[direction]==null)&&run.length){runs.push(run);run=[];}
     if(!sample.placeholder&&sample[direction]!=null)run.push([x(sample.time),y(sample[direction])]);
   }
   if(run.length)runs.push(run);
+  const open=live && runs.at(-1)?.length>1 && samples.at(-1)[direction]!=null;
+  const segments=runs.flatMap(r=>sampleSegments(r,open && r===runs.at(-1)));
+  if(open)runs.at(-1).pop();
   const points=runs.flat();
-  const segments=runs.flatMap(sampleSegments);
   const dots=runs.filter(run=>run.length===1).map(([p])=>`M${p.join(",")}l0,0`).join("");
   const path = trafficCurve(points, segments)+dots;
   let area="",group=[];
@@ -241,19 +249,43 @@ export function trafficCurve(points, segments = sampleSegments(points)) {
 
 export class ChartSamplingClock {
   constructor(){this.reset();}
-  observe(samples){
-    const offsets=samples.slice(-8).filter(p=>Number.isFinite(p.receivedTime))
-      .map(p=>(p.time-p.receivedTime)/1000);
-    if(offsets.length)this.target=Math.max(...offsets);
-  }
-  read(tick,minimum=-Infinity){
+  read(samples,wall,tick,interval){
     const elapsed=tick-this.tick;
-    if(!this.initialized||elapsed>1)this.offset=this.target;
-    else this.offset+=Math.max(-Math.max(0,elapsed)*.1,Math.min(Math.max(0,elapsed)*.1,this.target-this.offset));
-    this.offset=Math.max(minimum,this.offset);
-    this.tick=tick;this.initialized=true;return this.offset;
+    this.tick=tick;
+    const last=samples.at(-1);
+    if(!last){this.reset();return wall;}
+    const age=wall-(last.receivedTime??last.time);
+    const period=Math.max(1,(last.intervalSeconds??interval)*1000);
+    const wasLive=this.live;
+    this.live=age<=Math.max(1.5*period,period+1000);
+    if(this.live&&(samples.length<=2||last.startsNewSegment||samples.at(-2).startsNewSegment)){
+      this.initialized=false;
+      return last.startsNewSegment||samples.length===1?last.time:samples.at(-2).time;
+    }
+    let phase=Infinity;
+    for(let i=samples.length-1;i>=Math.max(0,samples.length-8);i--){
+      const s=samples[i];
+      phase=Math.min(phase,s.time-(s.receivedTime??s.time));
+      if(s.startsNewSegment)break;
+    }
+    const startup=this.live&&(samples.length===3||samples.at(-3).startsNewSegment);
+    let target=wall+phase-2*period-Math.min(800,period*.16);
+    if(startup){
+      const width=samples.at(-2).time-samples.at(-3).time;
+      target=samples.at(-3).time+Math.max(0,age)*width/(period+Math.min(800,period*.16));
+    }
+    if(!this.initialized||elapsed>1000||period!==this.period||(!wasLive&&this.live)||startup){
+      this.position=target;
+    }else if(elapsed>0){
+      this.position+=elapsed;
+      this.position+=Math.max(-elapsed*.02,Math.min(elapsed*.02,target-this.position));
+    }
+    if(this.live)this.position=Math.min(this.position,samples.at(-2).time);
+    this.initialized=true;
+    this.period=period;
+    return this.position;
   }
-  reset(){this.target=this.offset=this.tick=0;this.initialized=false;}
+  reset(){this.initialized=this.live=false;}
 }
 
 export class ChartTimeline {
@@ -428,21 +460,19 @@ export class TrafficChart {
     if(samplesChanged) {
       this.sourceReference=samples;
       this.samples=prepareTrafficData(samples);
-      this.samplingClock.observe(this.samples);
       this.sampleLookup=new Map(this.samples.map(p=>[p.receivedTime??p.time,p]));
       this.sampleOrigin=this.samples[0]?.time??Date.now();
       this.seriesDirty=true;
     }
     const sourceNow=new Date(now).getTime();
     this.presentationClock.observe(sourceNow/1000,interval,tick/1000);
-    const latest=this.samples.at(-1);
-    const wall=this.presentationClock.read(tick/1000);
-    const phase=this.samplingClock.read(tick/1000,(latest?.time??-Infinity)/1000-wall);
-    const frameNow=Math.max(latest?.time??-Infinity,(wall+phase)*1000);
+    const wasLive=this.samplingClock.live;
+    const frameNow=this.samplingClock.read(this.samples,this.presentationClock.read(tick/1000)*1000,tick,interval);
+    if(wasLive!==this.samplingClock.live)this.seriesDirty=true;
     this.end=frameNow;this.start=frameNow-presentationRange*60000;
     if(this.seriesDirty) {
       for(const direction of ["download","upload"]) {
-        const curve=trafficSeries(this.samples,direction,t=>(t-this.sampleOrigin)/1000,v=>-v/1024,0);
+        const curve=trafficSeries(this.samples,direction,t=>(t-this.sampleOrigin)/1000,v=>-v/1024,0,this.samplingClock.live);
         const {path,area}=curve;
         const nodes=this.seriesNodes[direction];
         nodes.curve=curve;

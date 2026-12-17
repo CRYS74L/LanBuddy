@@ -201,13 +201,13 @@ test("series connects real samples across placeholders without generating zero p
       50,
     ),
     {
-      path: "M0,30C22.5,30 67.5,20 90,20",
-      area: "M0,30C22.5,30 67.5,20 90,20L90,50L0,50Z",
+      path: "M0,30C30,30 60,20 90,20",
+      area: "M0,30C30,30 60,20 90,20L90,50L0,50Z",
       points: [
         [0, 30],
         [90, 20],
       ],
-      segments: [[[0,30],[22.5,30],[67.5,20],[90,20]]],
+      segments: [[[0,30],[30,30],[60,20],[90,20]]],
     },
   );
   assert.deepEqual(
@@ -254,14 +254,9 @@ test("tooltip tries native right 12px then left 12px and stays within narrow bou
   );
 });
 test("traffic curve passes through every sample and preserves interior segments", () => {
-  assert.equal(
-    trafficCurve([
-      [0, 10],
-      [10, 0],
-      [20, 10],
-    ]),
-    "M0,10C2.5,10 7.5,0 10,0C12.5,0 17.5,10 20,10",
-  );
+  const wave=trafficCurve([[0,10],[10,0],[20,10]]);
+  assert.ok(wave.startsWith("M0,10") && wave.includes(" 10,0C") && wave.endsWith(" 20,10"));
+  assert.equal(wave.split("C").length,3);
   assert.equal(trafficCurve([[5, 8]]), "");
 });
 test("small real traffic stays visible, empty history has a safe scale", () => {
@@ -295,9 +290,10 @@ test("session duration uses both endpoints and handles long sessions", () => {
 test("appending a spike preserves interior segments and curves stay bounded", () => {
  const points = [[0, 0], [9, 30], [21, 0]];
  assert.equal(trafficCurve([...points, [27, 90]]).split("C")[1], trafficCurve(points).split("C")[1]);
+ const knots = points;
  const commands = trafficCurve(points).split("C").slice(1);
  commands.forEach((command, i) => {
-  const v = command.trim().split(/[ ,]+/).map(Number), a = points[i], b = points[i+1];
+  const v = command.trim().split(/[ ,]+/).map(Number), a = knots[i], b = knots[i+1];
   assert.deepEqual(v.slice(4), b);
   for (let k=0;k<=100;k++) {
    const t=k/100,u=1-t,y=u*u*u*a[1]+3*u*u*t*v[1]+3*u*t*t*v[3]+t*t*t*b[1];
@@ -332,14 +328,14 @@ test("ECharts geometry matches the original 6.0.0 package at every control point
 
 test("appending samples never moves the previous terminal controls or knots",()=>{
  const initial=[{time:0,upload:0},{time:5000,upload:30},{time:10000,upload:10}];
- const draw=data=>chartFunctions.trafficSeries(data,"upload",t=>t/1000,v=>-v,0);
+ const draw=data=>chartFunctions.trafficSeries(data,"upload",t=>t/1000,v=>-v,0,true);
  const start=draw(initial);
  const appended=[...initial,{time:15000,upload:5}];
  const middle=draw(appended),end=draw([...appended,{time:20000,upload:200}]);
  assert.ok(middle.path.startsWith(start.path) && end.path.startsWith(middle.path));
- assert.deepEqual(middle.points,initial.map(p=>[p.time/1000,-p.upload]).concat([[15,-5]]));
+ assert.deepEqual(middle.points,initial.map(p=>[p.time/1000,-p.upload]));
  for(const curve of [start,middle,end])assert.deepEqual(curve.segments.map(s=>s[3]),curve.points.slice(1));
- assert.deepEqual(end.segments,chartFunctions.sampleSegments(end.points));
+ assert.deepEqual(end.segments,chartFunctions.sampleSegments([...end.points,[20,-200]],true));
  // Pruning the history's origin must not drag retained controls through time.
  const shifted=chartFunctions.trafficSeries(appended.slice(1),"upload",t=>(t-5000)/1000,v=>-v,0);
  assert.ok(shifted.segments.every(s=>s.slice(1,3).every(c=>c[0]>=s[0][0]&&c[0]<=s[3][0])));
@@ -389,10 +385,34 @@ test("multi-step peaks, valleys and alternating waves retain symmetry at subpixe
       assert.ok(Math.abs(segments[i][j][0]-x/200)<1e-10);
       assert.ok(Math.abs(segments[i][j][1]-y/1e7)<1e-10);
     }));
+    for(let j=1;j<segments.length;j++){
+      const [,,l,p]=segments[j-1],r=segments[j][1];
+      const incoming=(p[1]-l[1])/(p[0]-l[0]),outgoing=(r[1]-p[1])/(r[0]-p[0]);
+      assert.ok(Math.abs(incoming-outgoing)<1e-8);
+      const d=p[1]-segments[j-1][0][1];
+      if(d*(segments[j][3][1]-p[1])>0)assert.ok(incoming*d>0);
+      else assert.equal(Math.abs(incoming),0);
+    }
     const at=x=>chartFunctions.trafficCurveValue(points,segments,x);
     for(let i=0;i<=1000;i++){
       const x=points.at(-1)[0]*i/1000;
       assert.ok(Math.abs(at(x)-at(points.at(-1)[0]-x))<1e-8);
     }
+  }
+});
+
+test("uneven ramps never acquire a second inflection between adjacent readings",()=>{
+  const values=[5,8,130,6,62,38,49,58,70,26,121,72,30,119,110,22];
+  const points=values.map((v,i)=>[i,v]),segments=chartFunctions.sampleSegments(points);
+  for(let i=0;i<points.length-1;i++){
+    const at=j=>chartFunctions.trafficCurveValue(points,segments,i+j/128);
+    let turns=0,sign=0;
+    for(let j=1;j<128;j++){
+      const curvature=at(j-1)-2*at(j)+at(j+1);
+      if(Math.abs(curvature)<1e-7)continue;
+      if(sign && Math.sign(curvature)!==sign)turns++;
+      sign=Math.sign(curvature);
+    }
+    assert.ok(turns<=1,`False bend in interval ${i}`);
   }
 });

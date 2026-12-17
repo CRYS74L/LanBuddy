@@ -27,6 +27,16 @@ internal static class LiveCurveRegression
             var wave = values.Select((v,i) => new Point(i * .25, v)).ToArray();
             var parts = SampleCurve.Build(wave);
             Require(parts.Length == values.Length - 1, "Subpixel intervals disappeared.");
+            for (var j = 1; j < parts.Length; j++)
+            {
+                var a = parts[j - 1]; var b = parts[j];
+                var left = (a.End.Y - a.Second.Y) / (a.End.X - a.Second.X);
+                var right = (b.First.Y - b.Start.Y) / (b.First.X - b.Start.X);
+                Require(Math.Abs(left - right) < 1e-8, "Visible kink at a sampling boundary.");
+                var rising = a.End.Y - a.Start.Y;
+                var falling = b.End.Y - b.Start.Y;
+                Require(rising * falling > 0 ? left * rising > 0 : left == 0, "False shelf on a continuous slope.");
+            }
             for (var i = 0; i <= 1000; i++)
             {
                 var x = wave[^1].X * i / 1000;
@@ -62,16 +72,16 @@ internal static class LiveCurveRegression
             clock.Observe(i + 1, 5, i);
             Require(clock.Read(i) == i + 1, "A fresh sample was delayed.");
             var end = (origin.AddSeconds(clock.Read(i)) - chartOrigin).TotalSeconds;
-            series.SetSamples(samples, chartOrigin);
+            series.SetSamples(samples, chartOrigin, true);
             series.VisibleBounds(end - 60, end);
             var drawn = (EChartsCurve.Segment[])typeof(TrafficSeriesDrawing).GetField("_drawnSegments", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(series)!;
-            if (drawn.Length > 0) Require(drawn[^1].End == points[^1], "Stroke extended beyond the latest measured knot.");
+            if (drawn.Length > 0) Require(drawn[^1].End == points[^2], "Stroke extended beyond the latest measured knot.");
             var actual = (EChartsCurve.Segment[])typeof(TrafficSeriesDrawing).GetField("_currentSegments", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(series)!;
             if (previous.Length > 0)
             {
                 var shift = (oldOrigin - chartOrigin).TotalSeconds;
                 var left = Math.Max(oldEnd - 60, Math.Max(oldPoints[0].X, points[0].X - shift));
-                var right = oldPoints[^1].X;
+                var right = previous[^1].End.X;
                 for (var x = left; x <= right; x += .071)
                 {
                     Require(Math.Abs(SampleCurve.ValueAt(oldPoints, previous, x) - SampleCurve.ValueAt(points, actual, x + shift)) < 1e-8,
@@ -81,14 +91,14 @@ internal static class LiveCurveRegression
             }
             if (actual.Length > 0)
             {
-                foreach (var point in points)
+                foreach (var point in points.SkipLast(1))
                     Require(Math.Abs(SampleCurve.ValueAt(points, actual, point.X) - point.Y) < 1e-8, "Retaining history missed a real sample.");
                 foreach (var segment in actual)
                 foreach (var p in new[] { segment.First, segment.Second })
                     Require(p.Y >= Math.Min(segment.Start.Y, segment.End.Y) - 1e-8 && p.Y <= Math.Max(segment.Start.Y, segment.End.Y) + 1e-8,
                         "The unseen suffix overshot its measured endpoints.");
-                Require(actual.Length == points.Length - 1, "A sampling interval was split into a seam.");
-                var expected = SampleCurve.Build(points);
+                Require(actual.Length == points.Length - 2, "A sampling interval was split into a seam.");
+                var expected = SampleCurve.Build(points, true);
                 for (var j = 0; j < actual.Length; j++)
                 foreach (var pair in new[] { (actual[j].First, expected[j].First), (actual[j].Second, expected[j].Second) })
                     Require((pair.Item1 - pair.Item2).Length < 1e-8, "Settled path differs from the time-domain controls.");
@@ -114,22 +124,21 @@ internal static class LiveCurveRegression
                 {
                     samples.Add(new(DateTimeOffset.UnixEpoch.AddSeconds(next * period - 4), 123, 456)
                         { ReceivedAt = DateTimeOffset.UnixEpoch.AddSeconds(Receive(next)), IntervalSeconds = period });
-                    next++; sampling.Observe(samples);
+                    next++;
                 }
                 timeline.Observe(wall, period, wall);
                 var latest = samples[^1]; var at = (latest.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds;
-                var end = timeline.Read(wall) + sampling.Read(wall, at - timeline.Read(wall));
-                Require(end >= at - 1e-8 && end - at <= period + 2,
-                    "Live edge failed to include the newest measurement or lagged behind the clock.");
-                minimumCoverage = Math.Min(minimumCoverage, end - at);
-                if (previous is { } old) Require(end - old is >= .089999 and <= .110001, "Phase correction paused or jumped playback.");
-                var phase = (latest.Timestamp - latest.ReceivedAt!.Value).TotalSeconds;
-                Require(Math.Abs(wall - (end - phase)) < 1.1, "Phase correction extended latency beyond sampling jitter.");
+                var end = (sampling.Read(samples, timeline.Read(wall), wall, period) - DateTimeOffset.UnixEpoch).TotalSeconds;
+                var frontier = at - period;
+                Require(sampling.Live && end <= frontier + 1e-7 && end >= frontier - 1.4 * period,
+                    "Playback ran beyond the confirmed curve or accumulated delay.");
+                minimumCoverage = Math.Min(minimumCoverage, frontier - end);
+                if (previous is { } old) Require(end - old is >= .09799 and <= .10201, "The visible window paused or jumped.");
                 previous = end;
             }
             Require(minimumCoverage >= -1e-8, $"Latest point was clipped after cadence drift at {period}s: {minimumCoverage}.");
         }
-        Console.WriteLine("Sampling clock PASS: 3 simulated hours at 2.5/5/10s, receive jitter and slow drift; latest point always visible, live display, monotonic motion.");
+        Console.WriteLine("Sampling clock PASS: 3 simulated hours at 2.5/5/10s, receive jitter and slow drift; confirmed curve continuously covers the plot, live display, monotonic motion.");
     }
 
     private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }

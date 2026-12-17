@@ -60,7 +60,7 @@ internal static class ChartTimelineRegression
                 var secondHistory = (TrafficHistoryBuffer)getHistory.Invoke(window, [second.Profile.MacAddress])!;
                 firstHistory.Append(new(now.AddSeconds(-5), 10, 100)); firstHistory.Append(new(now, 20, 120));
                 for (var i = 0; i <= 24; i++)
-                    secondHistory.Append(new(now.AddSeconds((i - 24) * 5), 20, i == 24 ? 200000 : i == 21 ? 80000 : 100));
+                    secondHistory.Append(new(now.AddSeconds((i - 24) * 5), 20, i == 24 ? 100 : i == 21 ? 200000 : 100));
                 typeof(MainWindow).GetMethod("ReplaceDevices", Private)!.Invoke(window, [new[] { first, second }, false, false]);
                 window.Show(); window.UpdateLayout(); Pump(650);
                 var secondView = window.DeviceList.Items.Cast<DeviceItemViewModel>().Single(d => d.MacAddress == second.Profile.MacAddress);
@@ -76,19 +76,19 @@ internal static class ChartTimelineRegression
                 Check((bool)typeof(MainWindow).GetField("_deviceDetailAnimationCacheActive", Private)!.GetValue(window)!,
                     "The selected-device checks run before its entrance animation completes");
                 Check(top?.From is > 200000 and < 240000 && top?.To is > 200000 and < 240000,
-                    "The new device's visible peak sets its Y axis during entrance; including its latest peak");
+                    "The new device's visible peak sets its Y axis during entrance; including its confirmed peak");
                 Capture(window, "device-entry");
                 Pump(650);
                 var presentation = (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)!;
-                Check((DateTimeOffset.Now - presentation).TotalSeconds is >= -.05 and < .2,
+                Check((DateTimeOffset.Now - presentation).TotalSeconds is > 10 and < 12,
                     "Switching devices does not fast-forward through the old cached window");
 
                 chart.DeviceKey = "peak-fixture";
-                var peakAt = WholeSecond(DateTimeOffset.Now);
-                chart.Samples = [new(peakAt.AddSeconds(-30), 100, 100), new(peakAt.AddSeconds(-4), 100, 100), new(peakAt, 100, 900000)];
+                var peakAt = DateTimeOffset.Now.AddSeconds(-15);
+                chart.Samples = [new(peakAt.AddSeconds(-30), 100, 100), new(peakAt.AddSeconds(-4), 100, 100), new(peakAt, 100, 900000), new(peakAt.AddSeconds(5), 100, 100), new(peakAt.AddSeconds(10), 100, 100), new(peakAt.AddSeconds(15), 100, 100)];
                 Pump(80);
                 top = (ChartValueMotion?)typeof(TrafficChart).GetField("_scaleTopMotion", Private)!.GetValue(chart);
-                Check(top?.To is > 900000 and < 1000000, "The first frame includes the newly received peak");
+                Check(top?.To is > 900000 and < 1000000, "The first frame includes the confirmed peak");
                 Capture(chart, "peak-arrival");
                 Pump(100);
                 top = (ChartValueMotion?)typeof(TrafficChart).GetField("_scaleTopMotion", Private)!.GetValue(chart);
@@ -104,43 +104,53 @@ internal static class ChartTimelineRegression
                 Capture(chart, "peak-visible");
                 window.Hide(); Pump(120); window.Show(); Pump(45);
                 presentation = (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)!;
-                Check((DateTimeOffset.Now - presentation).TotalSeconds is >= -.05 and < .2,
+                Check((DateTimeOffset.Now - presentation).TotalSeconds is > 10 and < 12,
                     "Resuming a hidden window does not replay buffered time");
 
-                var zeroAt = WholeSecond(DateTimeOffset.Now);
-                chart.Samples = [new(zeroAt.AddSeconds(-30), 0, 0) { HasUploadSample = false }, new(zeroAt, 0, 0) { HasUploadSample = false }];
+                chart.DeviceKey = "zero";
+                var zeroAt = DateTimeOffset.Now;
+                chart.Samples = [new(zeroAt.AddSeconds(-15), 0, 0) { HasUploadSample = false }, new(zeroAt.AddSeconds(-10), 0, 0) { HasUploadSample = false }, new(zeroAt.AddSeconds(-5), 0, 0) { HasUploadSample = false }, new(zeroAt, 0, 0) { HasUploadSample = false }];
                 chart.GridBrush = Brushes.Transparent; chart.LabelBrush = Brushes.Transparent; chart.DownloadBrush = Brushes.Lime;
                 Pump(350);
                 var bitmap = new RenderTargetBitmap((int)chart.ActualWidth, (int)chart.ActualHeight, 96, 96, PixelFormats.Pbgra32);
                 bitmap.Render(chart);
                 var pixels = new byte[bitmap.PixelWidth * bitmap.PixelHeight * 4];
                 bitmap.CopyPixels(pixels, bitmap.PixelWidth * 4, 0);
-                var x = (int)(chart.ActualWidth - 60);
+                var x = (int)(chart.ActualWidth - 40);
                 var y = (int)(chart.ActualHeight - 32);
                 var offset = (y * bitmap.PixelWidth + x) * 4;
                 Check(pixels[offset + 1] > 100 && pixels[offset + 3] > 100,
                     "The zero-valued stroke remains visible below the baseline center");
+                chart.DeviceKey = "active";
                 var liveAt = DateTimeOffset.Now.AddSeconds(-4);
-                chart.Samples = [new(liveAt.AddSeconds(-10), 0, 1024) { HasUploadSample = false }, new(liveAt.AddSeconds(-5), 0, 1024) { HasUploadSample = false }, new(liveAt, 0, 1024) { HasUploadSample = false }];
+                chart.Samples = [new(liveAt.AddSeconds(-15), 0, 1024) { HasUploadSample = false }, new(liveAt.AddSeconds(-10), 0, 1024) { HasUploadSample = false }, new(liveAt.AddSeconds(-5), 0, 1024) { HasUploadSample = false }, new(liveAt, 0, 1024) { HasUploadSample = false }];
                 foreach (var range in new[] { 1, 5, 10 })
                 {
                     chart.RangeMinutes = range; Pump(300);
-                    var endpoint = transform.Transform(new System.Windows.Point(10, -1));
-                    Check(HasGreenAtRight(chart, 1024, (int)endpoint.X) && !HasGreenAtRight(chart, 1024),
-                        $"The {range}-minute curve ends at the measured point with no unmeasured tail");
+                    var endpoint = transform.Transform(new System.Windows.Point(5, -1));
+                    Check(HasGreenAtRight(chart, 1024, (int)endpoint.X) && HasGreenAtRight(chart, 1024),
+                        $"The {range}-minute curve reaches the edge on a measured interval");
                 }
-                Check(chart.Samples.Count == 3, "Buffered presentation does not add fabricated samples");
+                Check(chart.Samples.Count == 4, "Buffered presentation does not add fabricated samples");
                 Capture(chart, "measured-edge");
                 chart.DeviceKey = "offset-right-edge";
                 var receivedAt = DateTimeOffset.Now.AddSeconds(-4.8);
                 chart.Samples = Enumerable.Range(0, 15).Select(i => new TrafficSample(receivedAt.AddSeconds((i - 14) * 5 - 4), 0, 1024)
                     { ReceivedAt = receivedAt.AddSeconds((i - 14) * 5), IntervalSeconds = 5, HasUploadSample = false }).ToArray();
                 Pump(120);
-                Check(!HasGreenAtRight(chart, 1024), "A sampling phase offset cannot create a false tail");
+                Check(HasGreenAtRight(chart, 1024), "A sampling phase offset cannot open a gap");
                 var phasePresentation = (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)!;
-                Check(Math.Abs((DateTimeOffset.Now - phasePresentation).TotalSeconds - 4) < .2,
-                    "The viewport applies the four-second coordinate phase without any playback delay");
+                Check((DateTimeOffset.Now - phasePresentation).TotalSeconds is > 14 and < 15,
+                    "The viewport applies the four-second coordinate phase without losing coverage");
                 Capture(chart, "sampling-phase-right-edge");
+                chart.DeviceKey = "smooth-shoulders";
+                chart.RangeMinutes = 1;
+                chart.DownloadBrush = Brushes.CornflowerBlue;
+                var rates = new long[] { 5, 8, 130, 6, 62, 38, 49, 58, 70, 26, 121, 72, 30, 119, 110, 22 };
+                chart.Samples = rates.Select((v,i) => new TrafficSample(liveAt.AddSeconds(5*(i-rates.Length+1)),0,v*1024)).ToArray();
+                Pump(300);
+                Capture(chart, "smooth-shoulders");
+                chart.DownloadBrush = Brushes.Lime;
                 chart.DeviceKey = "sampling-interruption";
                 chart.Samples = [new(liveAt.AddSeconds(-40), 0, 1024) { HasUploadSample = false }, new(liveAt.AddSeconds(-30), 0, 1024) { HasUploadSample = false }];
                 Pump(40);
@@ -151,7 +161,7 @@ internal static class ChartTimelineRegression
                 Check(!HasGreenAtRight(chart, 1024), "Expired history does not produce a curve across an empty window");
                 chart.Samples = [new(WholeSecond(DateTimeOffset.Now).AddSeconds(-4), 0, 1024) { HasUploadSample = false }];
                 Pump(300);
-                Check(!HasGreenAtRight(chart, 1024), "A first isolated sample is not extrapolated to the right edge");
+                Check(HasGreenAtRight(chart, 1024) && !HasGreenAtRight(chart, 1024, (int)chart.ActualWidth - 30), "A first sample is a single real dot, never an extrapolated line");
                 chart.Samples = []; Pump(80);
                 var emptyStart = (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)!;
                 Pump(150);

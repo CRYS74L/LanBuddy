@@ -48,21 +48,21 @@ test("streaming keeps complete Bezier cubics and settled history stable without 
   for(let i=0;i<180;i++){
     if(i%5===0)source.push({time:i*1000,receivedTime:i*1000+123,download:100+(i*193)%997});
     clock.observe(i,5,i);assert.equal(clock.read(i),i);
-    const frame=()=>trafficSeries(source,"download",t=>t/1000,v=>-v/1024,0);
+    const frame=()=>trafficSeries(source,"download",t=>t/1000,v=>-v/1024,0,true);
     const start=frame(),middle=frame(),curve=frame();
     if(previous?.segments.length)assert.deepEqual(start.segments.slice(0,previous.segments.length),previous.segments);
-    const expected=sampleSegments(curve.points);
-    assert.equal(curve.segments.length,Math.max(0,source.length-1),"A real interval was split into a visible seam");
+    const expected=sampleSegments(source.map(p=>[p.time/1000,-p.download/1024]),true);
+    assert.equal(curve.segments.length,Math.max(0,source.length-2),"A real interval was split into a visible seam");
     for(let j=0;j<expected.length;j++)for(let k=0;k<4;k++)for(let c=0;c<2;c++)
       assert.ok(Math.abs(curve.segments[j][k][c]-expected[j][k][c])<1e-9,"Settled geometry differs from the time-domain curve");
     if(previous?.segments.length){
-      const right=previous.points.at(-1)[0];
+      const right=previous.segments.at(-1)[3][0];
       for(let x=previous.points[0][0];x<=right;x+=.071){
         assert.ok(Math.abs(trafficCurveValue(previous.points,previous.segments,x)-trafficCurveValue(curve.points,curve.segments,x))<1e-8,
           `Settled history changed at wall=${i},x=${x}`);checked++;
       }
     }
-    for(const sample of source)if(curve.segments.length)
+    for(const sample of source.slice(0,-1))if(curve.segments.length)
       assert.ok(Math.abs(trafficCurveValue(curve.points,curve.segments,sample.time/1000)+sample.download/1024)<1e-8);
     for(const c of [start,middle,curve])for(const segment of c.segments)for(const control of segment)
       assert.ok(control[1]>=Math.min(segment[0][1],segment[3][1])-1e-9&&control[1]<=Math.max(segment[0][1],segment[3][1])+1e-9);
@@ -73,14 +73,17 @@ test("streaming keeps complete Bezier cubics and settled history stable without 
 
 test("appending and scaling preserve all previous intervals from the first frame",()=>{
   const samples=[{time:0,download:700},{time:5000,download:300},{time:10000,download:800}];
-  const draw=scale=>trafficSeries(samples,"download",t=>t/1000,v=>-v*scale,0);
+  const draw=scale=>trafficSeries(samples,"download",t=>t/1000,v=>-v*scale,0,true);
   const original=draw(1);
   const scaled=draw(800);
-  assert.deepEqual(scaled.segments.map(s=>s.map(([x,y])=>[x,y/800])),original.segments);
+  scaled.segments.forEach((s,i)=>s.forEach(([x,y],j)=>{
+    assert.equal(x,original.segments[i][j][0]);
+    assert.ok(Math.abs(y/800-original.segments[i][j][1])<1e-9);
+  }));
   samples.push({time:15000,download:1200});
   const start=draw(1),end=draw(1);
   assert.equal(start.path,end.path);
-  assert.equal(start.segments.length,3);assert.equal(end.segments.length,3);
+  assert.equal(start.segments.length,2);assert.equal(end.segments.length,2);
   assert.deepEqual(end.segments.slice(0,-1),original.segments);
 });
 
@@ -88,13 +91,13 @@ test("viewport shares the sampling phase so a four-second coordinate offset cann
   for(const phase of [-18,-4,0,4,18]){
     const source=new ChartTimeline(),sampling=new ChartSamplingClock();
     const points=Array.from({length:15},(_,i)=>({time:(900+i*5+phase)*1000,receivedTime:(900+i*5)*1000}));
-    sampling.observe(points);
+
     for(let tick=0;tick<5;tick+=.016){
       const wall=970+tick;
       source.observe(wall,5,tick);
-      const end=source.read(tick)+sampling.read(tick);
-      assert.ok(points.at(-1).time/1000<=end,"The latest endpoint is hidden");
-      assert.ok(Math.abs(wall-(end-phase))<1e-8,"The phase correction added playback delay");
+      const end=sampling.read(points,source.read(tick)*1000,tick*1000,5)/1000;
+      assert.ok(end<=965+phase+1e-8 && end>=959+phase-1e-8);
+      assert.ok(sampling.live);
     }
   }
 });
@@ -108,21 +111,23 @@ test("slow cadence drift and polling jitter stay covered without pausing, retimi
       while(next*(period+.02)+(next%2===0?.25:-.25)<=wall){
         const received=next*(period+.02)+(next%2===0?.25:-.25);
         points.push({time:(next*period-4)*1000,receivedTime:received*1000});next++;
-        sampling.observe(points);
+
       }
       source.observe(wall,period,wall);
       const latest=points.at(-1);
-      const end=source.read(wall)+sampling.read(wall,latest.time/1000-source.read(wall));
-      assert.ok(end>=latest.time/1000-1e-8 && end-latest.time/1000<=period+2);
-      minCoverage=Math.min(minCoverage,end-latest.time/1000);
-      if(previousEnd!==null)assert.ok(end-previousEnd>=.089999&&end-previousEnd<=.110001,"Playback paused or jumped during phase correction");
-      const actualPhase=(latest.time-latest.receivedTime)/1000;
-      assert.ok(Math.abs(wall-(end-actualPhase))<1.1,"Playback latency drifted beyond sampling jitter");
+      const end=sampling.read(points,source.read(wall)*1000,wall*1000,period)/1000;
+      const coverage=latest.time/1000-period-end;
+      assert.ok(sampling.live && coverage>=-1e-8 && coverage<1.4*period);
+      minCoverage=Math.min(minCoverage,coverage);
+      if(previousEnd!==null)assert.ok(end-previousEnd>=.09799&&end-previousEnd<=.10201,"Playback paused or jumped");
       previousEnd=end;
     }
-    assert.ok(minCoverage>=-1e-8,`A ${period}s source exceeded jitter tolerance: ${minCoverage}`);
-    const before=sampling.read(3600);sampling.observe([]);assert.ok(Number.isFinite(sampling.read(3600.1)));
-    sampling.reset();sampling.observe(points);assert.ok(Number.isFinite(sampling.read(3900)));
+    assert.ok(minCoverage>=-1e-8);
+    const before=sampling.read(points,3600000,3600000,period);
+    assert.equal(sampling.read([],3600100,3600100,period),3600100);
+    sampling.reset();
+    assert.ok(Number.isFinite(sampling.read(points,3900000,3900000,period)));
+    assert.equal(sampling.live,false);
     assert.ok(Number.isFinite(before));
   }
 });
@@ -141,14 +146,14 @@ test("axis contraction uses a longer interruptible duration while the selector r
 
 test("unchanged snapshots preserve the entire curve",()=>{
   const samples=[{time:0,download:700},{time:5000,download:300},{time:10000,download:800}];
-  const draw=()=>trafficSeries(samples.map(s=>({...s})),"download",t=>t/1000,v=>-v/1024,0);
+  const draw=()=>trafficSeries(samples.map(s=>({...s})),"download",t=>t/1000,v=>-v/1024,0,true);
   const old=draw();
   samples.push({time:15000,download:1200});
   const start=draw();
   assert.ok(start.path.startsWith(old.path));
   const end=draw();
   assert.deepEqual(end,start,"An identical snapshot changed the finished curve");
-  const expected=sampleSegments(end.points);
+  const expected=sampleSegments(samples.map(p=>[p.time/1000,-p.download/1024]),true);
   for(let i=0;i<expected.length;i++)for(let j=0;j<4;j++)for(let k=0;k<2;k++)
     assert.ok(Math.abs(end.segments[i][j][k]-expected[i][j][k])<1e-9);
 });

@@ -36,7 +36,7 @@ function fixture(t, duration, highPeak = [510, 540]) {
     chart.update(samples, new Date(end + tick - 1000).toISOString(), range);
   };
   draw(10);
-  return { chart, samples, draw };
+  return { chart, samples, draw, advance:ms=>{tick+=ms;} };
 }
 
 function settled(chart) {
@@ -86,7 +86,7 @@ test("rapid range reversals keep the displayed vertical scale and finish at the 
 });
 
 test("a peak leaving in the last frames cannot extend vertical scaling past the indicator deadline", t => {
-  const { chart, draw } = fixture(t, 220, [301, 302]);
+  const { chart, draw } = fixture(t, 220, [312, 313]);
   draw(5);
   draw(5, 160);
   assert.ok(chart.targetScale.max > 500000, "The old peak left before the late-transition check.");
@@ -95,35 +95,37 @@ test("a peak leaving in the last frames cannot extend vertical scaling past the 
   assert.ok(chart.max < 60000, "The expired peak is still controlling the vertical scale.");
 });
 
-test("new measurements appear on arrival, remain immutable between samples and never extend into unmeasured time", t => {
-  const {chart,samples}=fixture(t,220);
-  const now=chart.end+5000;
-  const input=[...samples,{at:new Date(now+350).toISOString(),receivedAt:new Date(now).toISOString(),
-    intervalSeconds:5,upload:0,download:4_000_000}];
+test("rolling right edge reveals only immutable geometry, and stops at a real interruption", t => {
+  const {chart,samples,advance}=fixture(t,220);
+  const now=Date.parse(samples.at(-1).at);
+  let input=samples;
   const draw=age=>chart.update(input,new Date(now+age).toISOString(),10,5);
-  draw(0);
-  assert.ok(chart.end>=now+350 && chart.max>=4_000_000);
   const line=chart.seriesNodes.download;
-  const last=line.curve.segments.at(-1)[3];
-  assert.equal(last[1],-4_000_000/1024);
-  assert.equal(chart.seriesNodes.upload.curve.segments.at(-1)[3][1],-0);
-  const before=line.line.attributes.d, area=line.area.attributes.d;
-  assert.ok(before.endsWith(last.join(",")));
-  draw(4000);
-  assert.equal(line.line.attributes.d,before);
-  assert.equal(line.area.attributes.d,area);
-  assert.ok(chart.x(chart.samples.at(-1).time)<chart.right);
-  assert.equal(chart.samples.length,input.length);
-  draw(8100);
-  assert.equal(line.line.attributes.d,before);
-  assert.equal(line.area.attributes.d,area);
-  chart.update([...input,{at:new Date(now+8500).toISOString(),upload:900,download:0}],new Date(now+8500).toISOString(),10,5);
-  assert.ok(line.line.attributes.d.startsWith(before));
-  assert.equal(line.curve.segments.at(-1)[3][1],-0);
-  const appended=line.line.attributes.d;
-  for(const age of [50,700,1800,3000]){
-    chart.update(chart.cached[0],new Date(now+8500+age).toISOString(),10,5);
-    assert.equal(line.line.attributes.d,appended);
+  let path=line.line.attributes.d,area=line.area.attributes.d;
+  let end=chart.end;
+  for(let i=1;i<=2000;i++){
+    const age=i*10;
+    advance(10);
+    if(age%5000===0){
+      input=[...input,{at:new Date(now+age).toISOString(),intervalSeconds:5,upload:0,download:age===5000?4_000_000:0}];
+    }
+    draw(age);
+    if(age%5000===0){
+      assert.ok(line.line.attributes.d.startsWith(path));
+      path=line.line.attributes.d;
+      area=line.area.attributes.d;
+    }
+    assert.equal(line.line.attributes.d,path);
+    assert.equal(line.area.attributes.d,area);
+    const last=line.curve.segments.at(-1)[3];
+    assert.ok(chart.end>=end && chart.end<=chart.sampleOrigin+last[0]*1000);
+    assert.ok(Math.abs(chart.end-end-10)<.001,"Steady sampling must advance at wall speed on every frame");
+    end=chart.end;
+    assert.equal(chart.samples.length,input.length);
+    if(age===16000)assert.ok(chart.max>=4_000_000);
   }
-  assert.equal(chart.samples.length,input.length+1);
+  advance(12000);draw(32000);
+  assert.ok(line.line.attributes.d.startsWith(path));
+  assert.equal(line.curve.segments.at(-1)[3][1],-0);
+  assert.ok(chart.x(chart.samples.at(-1).time)<chart.right);
 });

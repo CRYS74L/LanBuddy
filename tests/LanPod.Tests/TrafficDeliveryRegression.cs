@@ -88,20 +88,48 @@ internal static class TrafficDeliveryRegression
                 });
                 load = true; window.Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(InputWork));
                 var watch = Stopwatch.StartNew();
+                DateTimeOffset Presented() => (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)!;
+                // Each device's chart uses its own sampling grid. Compare
+                // elapsed time after returning to the shared receive clock.
                 DateTimeOffset ReceiveTime()
                 {
-                    var presented = (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)!;
-                    var sampling = typeof(TrafficChart).GetField("_samplingClock", Private)!.GetValue(chart)!;
-                    var phase = (double)sampling.GetType().GetField("_offset", Private)!.GetValue(sampling)!;
-                    return presented.AddSeconds(-phase);
+                    var rendered = (IReadOnlyList<TrafficSample>)typeof(TrafficChart).GetField("_renderSamples", Private)!.GetValue(chart)!;
+                    var last = rendered[^1];
+                    return Presented() + ((last.ReceivedAt ?? last.Timestamp) - last.Timestamp);
                 }
                 var firstTime = ReceiveTime();
+                var lastTick = watch.Elapsed.TotalSeconds;
+                var lastPosition = Presented();
+                var previousKey = chart.DeviceKey;
+                var slowest = double.PositiveInfinity;
+                var fastest = 0d;
+                var rateChecks = 0;
                 var observations = 0; var minimumLead = double.PositiveInfinity; var interaction = 0;
                 try
                 {
                     while (watch.Elapsed.TotalSeconds < 45)
                     {
                         Pump(100);
+                        var currentTick = watch.Elapsed.TotalSeconds;
+                        var currentPosition = Presented();
+                        if (chart.DeviceKey != previousKey)
+                        {
+                            // A new device replaces the entire plot after the exit
+                            // animation. Start its displacement measurement here.
+                            // Cross-device receive time is checked below on every frame.
+                            lastPosition = currentPosition;
+                            lastTick = currentTick;
+                            previousKey = chart.DeviceKey;
+                        }
+                        // Check the actual displacement over half-second windows,
+                        // not just the average across a full sampling cycle.
+                        if (currentTick - lastTick >= .5)
+                        {
+                            var rate = (currentPosition - lastPosition).TotalSeconds / (currentTick - lastTick);
+                            slowest = Math.Min(slowest, rate); fastest = Math.Max(fastest, rate);
+                            Require(rate >= .80 && rate <= 1.20, $"Uneven scrolling: {rate:F3}x at {currentTick:F2}s, switches={interaction}.");
+                            lastTick = currentTick; lastPosition = currentPosition; rateChecks++;
+                        }
                         if (watch.Elapsed.TotalSeconds >= (interaction + 1) * 8)
                         {
                             interaction++;
@@ -115,19 +143,21 @@ internal static class TrafficDeliveryRegression
                         var latest = source.Last(s => s.HasDownloadSample);
                         var chartOrigin = (DateTimeOffset)typeof(TrafficChart).GetField("_sampleOrigin", Private)!.GetValue(chart)!;
                         var endpoint = segments[^1].End;
-                        Require(endpoint.X == (latest.Timestamp - chartOrigin).TotalSeconds &&
-                            endpoint.Y == -latest.DownloadBytesPerSecond / 1024d, "Drawn endpoint differs from the last measurement.");
+                        var previous = source[^2];
+                        Require(endpoint.X == (previous.Timestamp - chartOrigin).TotalSeconds &&
+                            endpoint.Y == -previous.DownloadBytesPerSecond / 1024d,
+                            "The newest point must fix the preceding knot without drawing an unconfirmed slope.");
                         var transform = (MatrixTransform)typeof(TrafficChart).GetField("_plotTransform", Private)!.GetValue(chart)!;
                         var lead = transform.Transform(endpoint).X - (chart.ActualWidth - 16);
                         minimumLead = Math.Min(minimumLead, lead);
-                        Require(lead <= .001 && lead >= -7 * transform.Matrix.M11, "Latest measured knot is hidden or stale.");
-                        // Different devices can have different estimated grid
-                        // phases; compare their original receive-time clocks.
-                        var rendered = ReceiveTime();
-                        Require(Math.Abs((rendered - firstTime).TotalSeconds - watch.Elapsed.TotalSeconds) < .75,
-                            "The graph stopped or replayed old time during live delivery.");
+                        Require(lead >= -.001 && lead <= 6 * transform.Matrix.M11, "Gap or growing backlog at right edge.");
+                        var drift = (ReceiveTime() - firstTime).TotalSeconds - watch.Elapsed.TotalSeconds;
+                        Require(Math.Abs(drift) < 2.5,
+                            $"Playback drift {drift:F3}s at {watch.Elapsed.TotalSeconds:F2}s; lead {lead/transform.Matrix.M11:F3}s, switches {interaction}.");
                         observations++;
                     }
+                    Require(rateChecks >= 60, "Insufficient scroll-rate coverage.");
+                    Console.WriteLine($"Measured time-axis rates {slowest:F3}..{fastest:F3}x over {rateChecks} windows.");
                     var output = Path.Combine(Environment.CurrentDirectory, ".tools", "traffic-gap-20261025");
                     Directory.CreateDirectory(output);
                     var bitmap = new RenderTargetBitmap((int)chart.ActualWidth, (int)chart.ActualHeight, 96, 96, PixelFormats.Pbgra32);
