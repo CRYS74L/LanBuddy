@@ -8,7 +8,7 @@ using Color = System.Windows.Media.Color;
 namespace LanPod.Controls;
 
 // Geometry stays in seconds/KiB. Viewport changes update its transform, while
-// only samples, projection aspect, or an active control transition rebuild paths.
+// only sample changes, live hold expiration or control transitions rebuild paths.
 internal sealed class TrafficSeriesDrawing
 {
     internal const double StrokeThickness = 2.5;
@@ -31,9 +31,10 @@ internal sealed class TrafficSeriesDrawing
     private EChartsCurve.Segment[] _currentSegments = [];
     private EChartsCurve.Segment[] _drawnSegments = [];
     private DateTimeOffset _origin, _motionOrigin;
-    private double _scaleX = 1, _scaleY = 1;
-    private double? _curveScaleY;
-    private bool _samplesDirty, _projectionDirty;
+    private bool _samplesDirty;
+    private double _holdUntil = double.NegativeInfinity;
+    private bool _holding;
+    internal static double HoldSeconds(double interval) => Math.Clamp(interval, .001, 60) + 2;
     private double _preparedTime = double.NaN;
     private bool _dirty;
     private bool _animating;
@@ -59,18 +60,9 @@ internal sealed class TrafficSeriesDrawing
         _drawing.Children.Add(_dotsDrawing);
     }
 
-    internal void Reset() { _curveScaleY = null; _motions.Clear(); _samplesDirty = true; _dirty = true; }
+    internal void Reset() { _motions.Clear(); _samplesDirty = true; _dirty = true; }
 
-    internal void SetProjection(double x, double y)
-    {
-        var reflow = Math.Abs(x / _scaleX - 1) >= 1e-6;
-        _scaleX = x; _scaleY = y;
-        // Keep ECharts' calculation metric stable during automatic Y scaling.
-        // Explicit horizontal layout/range changes can reflow the whole curve.
-        if (reflow) { if (_points.Length > 1) _curveScaleY = y; _projectionDirty = true; _dirty = true; }
-    }
-
-    internal void SetSamples(IReadOnlyList<TrafficSample> samples, DateTimeOffset origin, double now, double duration)
+    internal void SetSamples(IReadOnlyList<TrafficSample> samples, DateTimeOffset origin, double now, double duration, double interval = 5)
     {
         var real = samples.Where(s => _isUpload ? s.HasUploadSample : s.HasDownloadSample).ToArray();
         _sampleKeys = real.Select(s => s.ReceivedAt ?? s.Timestamp).ToArray();
@@ -88,6 +80,11 @@ internal sealed class TrafficSeriesDrawing
         if (run.Count > 0) runs.Add(run.ToArray());
         _runs = runs.ToArray();
         _origin = origin;
+        // Display-only continuation. A missing direction or an overdue batch
+        // must not extend the previous measurement across the gap.
+        _holdUntil = _runs.Length > 0 && _runs[^1].Length > 1 && real[^1].Timestamp == samples[^1].Timestamp
+            ? _points[^1].X + HoldSeconds(real[^1].IntervalSeconds ?? interval)
+            : double.NegativeInfinity;
         _samplesDirty = true; _dirty = true;
     }
 
@@ -97,11 +94,9 @@ internal sealed class TrafficSeriesDrawing
         _preparedTime = now;
         if (_dirty || _animating)
         {
-            if (_samplesDirty || _projectionDirty)
+            if (_samplesDirty)
             {
-                if (_points.Length > 1) _curveScaleY ??= _scaleY;
-                var targets = _runs.SelectMany(run => EChartsCurve.Build(run, _scaleX, _curveScaleY ?? _scaleY))
-                    .Select(s => s with { Start = _points[SampleIndex(s.Start.X)], End = _points[SampleIndex(s.End.X)] });
+                var targets = _runs.SelectMany(run => SampleCurve.Build(run));
                 var next = new Dictionary<(DateTimeOffset, DateTimeOffset), ControlMotion>();
                 var shift = (_motionOrigin - _origin).TotalSeconds;
                 foreach (var target in targets)
@@ -109,16 +104,33 @@ internal sealed class TrafficSeriesDrawing
                     var key = (SampleKey(target.Start.X), SampleKey(target.End.X));
                     var exists = _motions.TryGetValue(key, out var old);
                     var motion = exists ? old! : new ControlMotion(target, now);
-                    if (exists && _samplesDirty) motion.Retarget(target, shift, now, duration);
-                    else motion.Target = target; // Reprojection does not restart sample motion.
+                    if (exists) motion.Retarget(target, shift, now, duration);
                     next.Add(key, motion);
                 }
                 _motions = next; _motionOrigin = _origin;
-                _samplesDirty = false; _projectionDirty = false;
+                _samplesDirty = false;
             }
-            _currentSegments = _motions.Values.Select(m => m.Read(now, duration)).ToArray();
+            _currentSegments = new EChartsCurve.Segment[_motions.Count];
+            var index = 0;
+            var previousChanging = false;
+            _animating = false;
+            foreach (var motion in _motions.Values)
+            {
+                var segment = motion.Read(now, duration);
+                // Animate both sides of a newly interior knot with one derivative.
+                if (previousChanging && _currentSegments[index - 1].End == segment.Start)
+                {
+                    var previous = _currentSegments[index - 1];
+                    var dy = (previous.End.Y - previous.Second.Y) * (segment.End.X - segment.Start.X)
+                        / (previous.End.X - previous.Start.X);
+                    segment = segment with { First = EChartsCurve.Clamp(
+                        new(segment.First.X, segment.Start.Y + dy), segment.Start, segment.End) };
+                }
+                _currentSegments[index++] = segment;
+                previousChanging = duration > 0 && motion.IsAnimating(now, duration);
+                _animating |= previousChanging;
+            }
             _geometryDirty = true;
-            _animating = duration > 0 && _motions.Values.Any(m => m.IsAnimating(now, duration));
             _dirty = false;
         }
         UpdateVisibleGeometry();
@@ -132,15 +144,24 @@ internal sealed class TrafficSeriesDrawing
         var last = first;
         while (last < _currentSegments.Length && _currentSegments[last].Start.X <= _visibleEnd) last++;
         last = Math.Min(_currentSegments.Length, last + 1);
-        if (!_geometryDirty && first == _firstDrawn && last == _lastDrawn) return;
+        var hold = _points.Length > 0 && _visibleEnd >= _points[^1].X && _visibleEnd <= _holdUntil;
+        if (!_geometryDirty && hold == _holding && first == _firstDrawn && last == _lastDrawn) return;
         _geometryDirty = false; _firstDrawn = first; _lastDrawn = last;
         var visibleSegments = _currentSegments.AsSpan(first, last - first);
         // New measurements can animate controls beyond the buffered viewport.
         // Preserve the visible cache until those particular controls change.
-        if (visibleSegments.SequenceEqual(_drawnSegments)) return;
+        if (hold == _holding && (!hold || (_drawnSegments[^1].End.X == _holdUntil &&
+            _drawnSegments[^1].Start == _points[^1])) &&
+            visibleSegments.SequenceEqual(_drawnSegments.AsSpan(0, _drawnSegments.Length - (hold ? 1 : 0)))) return;
+        _holding = hold;
         _drawnSegments = visibleSegments.ToArray();
+        if (hold)
+        {
+            var lastPoint = _points[^1]; var stop = new Point(_holdUntil, lastPoint.Y);
+            _drawnSegments = [.. _drawnSegments, new(lastPoint, lastPoint, stop, stop)];
+        }
         _line.Children.Clear(); _area.Children.Clear();
-        if (_points.Length <= 1) return;
+        if (_drawnSegments.Length == 0) return;
         // Preserve the original controls, including neighboring segments at
         // both edges. Hidden history stays available for range/hover queries
         // without sending all ten minutes through the rasterizer each frame.

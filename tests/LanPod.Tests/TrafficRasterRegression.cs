@@ -24,7 +24,7 @@ internal static class TrafficRasterRegression
                         { StartsNewSegment = i == 130 || i == 200 }).ToArray();
                     var transform = new MatrixTransform(new Matrix(500 / range, 0, 0, 1.5, -25 * 500 / range, 200));
                     var series = new TrafficSeriesDrawing(upload, transform);
-                    series.SetProjection(500 / range, 1.5); series.SetSamples(samples, origin, 0, 0);
+                    series.SetSamples(samples, origin, 0, 0);
                     series.VisibleBounds(25, 25 + range, 1, 0);
                     var optimized = new DrawingVisual();
                     using (var dc = optimized.RenderOpen())

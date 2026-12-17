@@ -34,7 +34,7 @@ function fixture(t, duration, highPeak = [510, 540]) {
   });
   const draw = (range, elapsed = 0) => {
     tick += elapsed;
-    chart.update(samples, new Date(end + 7000 + tick - 1000).toISOString(), range);
+    chart.update(samples, new Date(end + tick - 1000).toISOString(), range);
   };
   draw(10);
   return { chart, samples, draw };
@@ -94,4 +94,24 @@ test("a peak leaving in the last frames cannot extend vertical scaling past the 
   for (let elapsed = 170; elapsed <= 220; elapsed += 10) draw(5, 10);
   settled(chart);
   assert.ok(chart.max < 60000, "The expired peak is still controlling the vertical scale.");
+});
+
+test("new measurements appear on arrival, hold only the displayed value and expire without adding knots", t => {
+  const {chart,samples}=fixture(t,220);
+  const now=chart.end+5000;
+  const input=[...samples,{at:new Date(now+350).toISOString(),receivedAt:new Date(now).toISOString(),
+    intervalSeconds:5,upload:0,download:4_000_000}];
+  const draw=age=>chart.update(input,new Date(now+age).toISOString(),10,5);
+  draw(0);
+  assert.ok(chart.end>=now+350 && chart.max>=4_000_000);
+  const line=chart.seriesNodes.download;
+  const last=line.curve.segments.at(-1)[3];
+  assert.equal(last[1],-4_000_000/1024);
+  assert.equal(chart.seriesNodes.upload.curve.segments.at(-1)[3][1],-0);
+  draw(4000);
+  assert.ok(line.line.attributes.d.endsWith((last[0]+7)+","+last[1]));
+  assert.equal(chart.samples.length,input.length);
+  draw(8100);
+  assert.ok(line.line.attributes.d.endsWith(last.join(",")));
+  assert.equal(chart.samples.length,input.length);
 });

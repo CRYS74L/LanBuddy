@@ -109,7 +109,7 @@ internal static class TrafficDeliveryRegression
                             window.TrafficRangeSegments.SelectedIndex = interaction % 3;
                         }
                         var series = typeof(TrafficChart).GetField("_downloadSeries", Private)!.GetValue(chart)!;
-                        var segments = (EChartsCurve.Segment[])series.GetType().GetField("_currentSegments", Private)!.GetValue(series)!;
+                        var segments = (EChartsCurve.Segment[])series.GetType().GetField("_drawnSegments", Private)!.GetValue(series)!;
                         Require(segments.Length > 0, "The live fixture lost its rendered curve.");
                         var transform = (MatrixTransform)typeof(TrafficChart).GetField("_plotTransform", Private)!.GetValue(chart)!;
                         var lead = transform.Transform(segments[^1].End).X - (chart.ActualWidth - 16);

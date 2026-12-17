@@ -248,8 +248,8 @@ public sealed class TrafficChart : FrameworkElement
         _sampleIndexes.Clear();
         for (var i = 0; i < _renderSamples.Count; i++) _sampleIndexes.Add(_renderSamples[i].ReceivedAt ?? _renderSamples[i].Timestamp, i);
         _sampleOrigin = _renderSamples.Count == 0 ? DateTimeOffset.Now : _renderSamples[0].Timestamp;
-        _downloadSeries.SetSamples(_renderSamples, _sampleOrigin, now, duration);
-        _uploadSeries.SetSamples(_renderSamples, _sampleOrigin, now, duration);
+        _downloadSeries.SetSamples(_renderSamples, _sampleOrigin, now, duration, SampleIntervalSeconds);
+        _uploadSeries.SetSamples(_renderSamples, _sampleOrigin, now, duration, SampleIntervalSeconds);
         _hasRenderSamples = true;
         _sourceChanged = false;
     }
@@ -339,21 +339,17 @@ public sealed class TrafficChart : FrameworkElement
         var now = DateTimeOffset.Now;
         _presentationClock.Observe(now.ToUnixTimeMilliseconds() / 1000d,
             SampleIntervalSeconds, frameTime);
-        now = DateTimeOffset.FromUnixTimeMilliseconds((long)((_presentationClock.Read(frameTime) +
-            _samplingClock.Read(frameTime)) * 1000)).ToOffset(now.Offset);
+        var wall = _presentationClock.Read(frameTime);
+        var minimumPhase = source.Count == 0 ? double.NegativeInfinity : source[^1].Timestamp.ToUnixTimeMilliseconds() / 1000d - wall;
+        now = DateTimeOffset.FromUnixTimeMilliseconds((long)((wall +
+            _samplingClock.Read(frameTime, minimumPhase)) * 1000)).ToOffset(now.Offset);
+        if (source.Count > 0 && source[^1].Timestamp > now) now = source[^1].Timestamp;
         _presentationTime = now;
         if (_hoveredTimestamp is { } hovered)
             _hoveredIndex = _sampleIndexes.GetValueOrDefault(hovered, -1);
 
         var visibleStart = now.AddSeconds(-_presentationRangeMinutes * 60);
         var scaleX = (right - left) / (_presentationRangeMinutes * 60);
-        var initialScale = _scaleTopMotion is null || _scaleBottomMotion is null
-            ? CalculateScale(source.Where(s => s.Timestamp >= visibleStart && s.Timestamp <= now).ToArray()) : default;
-        var previousSpan = Math.Max(1, (_scaleTopMotion?.Read(frameTime, dataDuration) ?? initialScale.TopValue) -
-            (_scaleBottomMotion?.Read(frameTime, dataDuration) ?? initialScale.BottomValue));
-        var projectionY = (bottom - top) * 1024 / previousSpan;
-        _downloadSeries.SetProjection(scaleX, projectionY);
-        _uploadSeries.SetProjection(scaleX, projectionY);
         _targetScale = CalculateVisibleScale((visibleStart - _sampleOrigin).TotalSeconds,
             (now - _sampleOrigin).TotalSeconds, frameTime, dataDuration);
         var targetScale = _targetScale;
@@ -500,6 +496,10 @@ public sealed class TrafficChart : FrameworkElement
             var candidate = Math.Abs((sample.Timestamp - target).TotalSeconds);
             if (candidate < distance) { selected = i; distance = candidate; }
         }
+        if (selected is > 0 && selected == samples.Count - 1 && target >= samples[^1].Timestamp &&
+            !samples[^1].StartsNewSegment && (end - samples[^1].Timestamp).TotalSeconds <=
+                TrafficSeriesDrawing.HoldSeconds(samples[^1].IntervalSeconds ?? intervalSeconds))
+            return selected;
         // Normal sample columns meet at their midpoints; interruptions stay unknown.
         return distance <= Math.Max(.001, selected is { } index ? samples[index].IntervalSeconds ?? intervalSeconds : intervalSeconds) / 2 ? selected : null;
     }

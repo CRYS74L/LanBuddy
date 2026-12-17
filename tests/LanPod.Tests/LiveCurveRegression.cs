@@ -22,6 +22,18 @@ internal static class LiveCurveRegression
     private static void Verify()
     {
         VerifySamplingClock();
+        foreach (var values in new[] { new[] {0,1,6,9,6,1,0}, new[] {7,2,8,1,8,2,7}, new[] {8,8,0,8,8} })
+        {
+            var wave = values.Select((v,i) => new Point(i * .25, v)).ToArray();
+            var parts = SampleCurve.Build(wave);
+            Require(parts.Length == values.Length - 1, "Subpixel intervals disappeared.");
+            for (var i = 0; i <= 1000; i++)
+            {
+                var x = wave[^1].X * i / 1000;
+                Require(Math.Abs(SampleCurve.ValueAt(wave, parts, x) -
+                    SampleCurve.ValueAt(wave, parts, wave[^1].X - x)) < 1e-8, "Wave lost mirror symmetry.");
+            }
+        }
         var origin = DateTimeOffset.UnixEpoch;
         var history = new TrafficHistoryBuffer();
         var remembered = new Dictionary<DateTimeOffset, DateTimeOffset>();
@@ -48,10 +60,9 @@ internal static class LiveCurveRegression
             var chartOrigin = samples[0].Timestamp;
             var points = samples.Select(s => new Point((s.Timestamp - chartOrigin).TotalSeconds, -s.DownloadBytesPerSecond / 1024d)).ToArray();
             clock.Observe(i + 1, 5, i);
-            Require(clock.Read(i) == i - 6, "Playback delay changed from its original seven seconds.");
+            Require(clock.Read(i) == i + 1, "A fresh sample was delayed.");
             var end = (origin.AddSeconds(clock.Read(i)) - chartOrigin).TotalSeconds;
             series.SetSamples(samples, chartOrigin, i, .22);
-            series.SetProjection(7.483333333333333, 184.0522875816993 + i % 7 * .1234567);
             series.VisibleBounds(end - 60, end, i, .22);
             series.VisibleBounds(end - 60, end, i + .22, .22);
             var actual = (EChartsCurve.Segment[])typeof(TrafficSeriesDrawing).GetField("_currentSegments", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(series)!;
@@ -76,16 +87,15 @@ internal static class LiveCurveRegression
                     Require(p.Y >= Math.Min(segment.Start.Y, segment.End.Y) - 1e-8 && p.Y <= Math.Max(segment.Start.Y, segment.End.Y) + 1e-8,
                         "The unseen suffix overshot its measured endpoints.");
                 Require(actual.Length == points.Length - 1, "A sampling interval was split into a seam.");
-                var basis = (double)typeof(TrafficSeriesDrawing).GetField("_curveScaleY", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(series)!;
-                var expected = EChartsCurve.Build(points, 7.483333333333333, basis);
+                var expected = SampleCurve.Build(points);
                 for (var j = 0; j < actual.Length; j++)
                 foreach (var pair in new[] { (actual[j].First, expected[j].First), (actual[j].Second, expected[j].Second) })
-                    Require((pair.Item1 - pair.Item2).Length < 1e-8, "Settled path differs from the original ECharts controls.");
+                    Require((pair.Item1 - pair.Item2).Length < 1e-8, "Settled path differs from the time-domain controls.");
             }
             previous = actual; oldPoints = points; oldOrigin = chartOrigin; oldEnd = end;
         }
         Require(checkedValues > 50000, "The stream did not exercise enough historical coordinates.");
-        Console.WriteLine($"Live curve stability PASS: {checkedValues} settled coordinates stable over 160s; complete ECharts cubics, no subdivided seams, 4.2/5.8s arrivals, fixed grid, unchanged buffer, varying Y scale, pruning and true knots.");
+        Console.WriteLine($"Live curve stability PASS: {checkedValues} settled coordinates stable over 160s; complete Hermite cubics, no subdivided seams, 4.2/5.8s arrivals, fixed grid, live edge, varying Y scale, pruning and true knots.");
     }
 
     private static void VerifySamplingClock()
@@ -106,17 +116,19 @@ internal static class LiveCurveRegression
                     next++; sampling.Observe(samples);
                 }
                 timeline.Observe(wall, period, wall);
-                var end = timeline.Read(wall) + sampling.Read(wall);
                 var latest = samples[^1]; var at = (latest.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds;
-                minimumCoverage = Math.Min(minimumCoverage, at - end);
+                var end = timeline.Read(wall) + sampling.Read(wall, at - timeline.Read(wall));
+                Require(end >= at - 1e-8 && end - at <= TrafficSeriesDrawing.HoldSeconds(period),
+                    "Live edge failed to include the newest measurement or exceeded its hold.");
+                minimumCoverage = Math.Min(minimumCoverage, end - at);
                 if (previous is { } old) Require(end - old is >= .089999 and <= .110001, "Phase correction paused or jumped playback.");
                 var phase = (latest.Timestamp - latest.ReceivedAt!.Value).TotalSeconds;
-                Require(Math.Abs(wall - (end - phase) - (period + 2)) < 1.1, "Phase correction extended latency beyond sampling jitter.");
+                Require(Math.Abs(wall - (end - phase)) < 1.1, "Phase correction extended latency beyond sampling jitter.");
                 previous = end;
             }
-            Require(minimumCoverage > 0, $"Right edge became empty after cadence drift at {period}s: {minimumCoverage}.");
+            Require(minimumCoverage >= -1e-8, $"Right edge became empty after cadence drift at {period}s: {minimumCoverage}.");
         }
-        Console.WriteLine("Sampling clock PASS: 3 simulated hours at 2.5/5/10s, receive jitter and slow drift; continuously covered right edge, fixed buffer, monotonic motion.");
+        Console.WriteLine("Sampling clock PASS: 3 simulated hours at 2.5/5/10s, receive jitter and slow drift; continuously covered right edge, live display, monotonic motion.");
     }
 
     private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }

@@ -18,9 +18,9 @@ internal static class ChartTimelineRegression
     {
         var clock = new ChartTimeline();
         clock.Observe(1000, 5, 50);
-        Check(clock.Read(50) == 993, "First display enters the current buffered window without replaying history");
+        Check(clock.Read(50) == 1000, "First display enters the current live window without replaying history");
         clock.Observe(1300, 5, 350);
-        Check(clock.Read(350) == 1293, "A five-minute rendering pause resumes at the current buffered time");
+        Check(clock.Read(350) == 1300, "A five-minute rendering pause resumes at the current live time");
         var resumed = clock.Read(350);
         Check(Math.Abs(clock.Read(351) - resumed - 1) < .001, "Resumed time advances at one second per second");
         var currentTime = WholeSecond(DateTimeOffset.Now);
@@ -29,7 +29,7 @@ internal static class ChartTimelineRegression
             .Invoke(null, [oldSamples, 1, currentTime])!;
         Check(visible.Count == 0, "Expired history does not create a long sequence of artificial time slots");
         var curve = new[] { new System.Windows.Point(0,100), new System.Windows.Point(5,100), new System.Windows.Point(10,1000000), new System.Windows.Point(15,100) };
-        var segments = EChartsCurve.Build(curve);
+        var segments = SampleCurve.Build(curve);
         Check(SampleCurve.VisibleBounds(curve, segments, -60, 5)?.Maximum == 100, "A wholly hidden peak cannot enlarge the Y axis");
         var entering = SampleCurve.VisibleBounds(curve, segments, -54, 6)!.Value;
         Check(entering.Maximum is > 10000 and < 200000, "The visible rise is measured at the exact right clipping boundary");
@@ -75,12 +75,12 @@ internal static class ChartTimelineRegression
                     "The entrance animation starts with the selected device's fresh history");
                 Check((bool)typeof(MainWindow).GetField("_deviceDetailAnimationCacheActive", Private)!.GetValue(window)!,
                     "The selected-device checks run before its entrance animation completes");
-                Check(top?.From is > 80000 and < 100000 && top?.To is > 80000 and < 100000,
-                    "The new device's visible peak sets its Y axis during entrance; its hidden peak does not");
+                Check(top?.From is > 200000 and < 240000 && top?.To is > 200000 and < 240000,
+                    "The new device's visible peak sets its Y axis during entrance; including its latest peak");
                 Capture(window, "device-entry");
                 Pump(650);
                 var presentation = (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)!;
-                Check((DateTimeOffset.Now - presentation).TotalSeconds is >= 6.9 and < 8,
+                Check((DateTimeOffset.Now - presentation).TotalSeconds is >= -.05 and < .2,
                     "Switching devices does not fast-forward through the old cached window");
 
                 chart.DeviceKey = "peak-fixture";
@@ -88,26 +88,23 @@ internal static class ChartTimelineRegression
                 chart.Samples = [new(peakAt.AddSeconds(-30), 100, 100), new(peakAt.AddSeconds(-4), 100, 100), new(peakAt, 100, 900000)];
                 Pump(80);
                 top = (ChartValueMotion?)typeof(TrafficChart).GetField("_scaleTopMotion", Private)!.GetValue(chart);
-                Check(top?.To == 120, "Receiving a buffered peak does not compress the still-flat visible history");
-                Capture(chart, "peak-hidden");
-                var riseDeadline = DateTimeOffset.Now.AddSeconds(5);
-                while (DateTimeOffset.Now < riseDeadline && (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)! < peakAt.AddSeconds(-3)) Pump(20);
+                Check(top?.To is > 900000 and < 1000000, "The first frame includes the newly received peak");
+                Capture(chart, "peak-arrival");
+                Pump(100);
                 top = (ChartValueMotion?)typeof(TrafficChart).GetField("_scaleTopMotion", Private)!.GetValue(chart);
-                Check(top?.To is > 10000 and < 900000, "The Y axis expands with the visible part of the incoming rise");
+                Check(top?.To is > 900000 and < 1000000, "The peak remains visible during the refresh transition");
                 Capture(chart, "peak-entering");
-                var deadline = DateTimeOffset.Now.AddSeconds(7);
-                while (DateTimeOffset.Now < deadline && (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)! < peakAt.AddMilliseconds(50)) Pump(20);
                 var transform = (MatrixTransform)typeof(TrafficChart).GetField("_plotTransform", Private)!.GetValue(chart)!;
                 var origin = (DateTimeOffset)typeof(TrafficChart).GetField("_sampleOrigin", Private)!.GetValue(chart)!;
                 var peak = transform.Transform(new System.Windows.Point((peakAt - origin).TotalSeconds, -900000 / 1024d));
                 Check(peak.X >= 60 && peak.X <= chart.ActualWidth - 16,
-                    "The buffered peak reaches the viewport at its displayed time");
+                    "The live peak reaches the viewport at its displayed time");
                 Check(peak.Y >= 23 && peak.Y <= chart.ActualHeight - 32,
                     "The full peak and its Y scale are visible in the same frame");
                 Capture(chart, "peak-visible");
                 window.Hide(); Pump(120); window.Show(); Pump(45);
                 presentation = (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)!;
-                Check((DateTimeOffset.Now - presentation).TotalSeconds is >= 6.9 and < 8,
+                Check((DateTimeOffset.Now - presentation).TotalSeconds is >= -.05 and < .2,
                     "Resuming a hidden window does not replay buffered time");
 
                 var zeroAt = WholeSecond(DateTimeOffset.Now);
@@ -139,8 +136,8 @@ internal static class ChartTimelineRegression
                 Pump(120);
                 Check(HasGreenAtRight(chart, 1024), "A four-second sampling phase offset cannot leave an empty right edge");
                 var phasePresentation = (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)!;
-                Check(Math.Abs((DateTimeOffset.Now - phasePresentation).TotalSeconds - 11) < .2,
-                    "The viewport applies the four-second coordinate phase while keeping the seven-second receive-time buffer");
+                Check(Math.Abs((DateTimeOffset.Now - phasePresentation).TotalSeconds - 4) < .2,
+                    "The viewport applies the four-second coordinate phase without any playback delay");
                 Capture(chart, "sampling-phase-right-edge");
                 chart.DeviceKey = "sampling-interruption";
                 chart.Samples = [new(liveAt.AddSeconds(-40), 0, 1024) { HasUploadSample = false }, new(liveAt.AddSeconds(-30), 0, 1024) { HasUploadSample = false }];

@@ -30,7 +30,7 @@ internal static class TrafficSampleGridRegression
                     $"Chart spacing is not {period}s at point {i}.");
             }
             var points = chart.Select(s => new Point((s.Timestamp - chart[0].Timestamp).TotalSeconds, s.DownloadBytesPerSecond)).ToArray();
-            var segments = EChartsCurve.Build(points, 12 / period, 4.5);
+            var segments = SampleCurve.Build(points);
             var center = points[20].X;
             for (var i = 0; i < 100; i++)
             {

@@ -655,7 +655,7 @@ async function navigate(
   document.body.classList.toggle("compact-detail", state.compactOpen);
   let target;
   if (page === "device") {
-    const d = selectedDevice();
+    const d = state.detail?.device ?? selectedDevice();
     target = d ? $("device-page") : $("empty-panel");
     if (d) {
       renderDevice(d);
@@ -820,7 +820,8 @@ async function refresh() {
       !pendingNavigation &&
       (!compact.matches || state.compactOpen)
     ) {
-      renderDevice(selectedDevice());
+      // Detail contains rates and history from one server snapshot. Rendering
+      // the overview first would pair its new rates with the previous curve.
       await loadDetail(state.selected);
     }
   } catch (error) {
