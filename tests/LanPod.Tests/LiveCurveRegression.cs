@@ -62,15 +62,16 @@ internal static class LiveCurveRegression
             clock.Observe(i + 1, 5, i);
             Require(clock.Read(i) == i + 1, "A fresh sample was delayed.");
             var end = (origin.AddSeconds(clock.Read(i)) - chartOrigin).TotalSeconds;
-            series.SetSamples(samples, chartOrigin, i, .22);
-            series.VisibleBounds(end - 60, end, i, .22);
-            series.VisibleBounds(end - 60, end, i + .22, .22);
+            series.SetSamples(samples, chartOrigin);
+            series.VisibleBounds(end - 60, end);
+            var drawn = (EChartsCurve.Segment[])typeof(TrafficSeriesDrawing).GetField("_drawnSegments", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(series)!;
+            if (drawn.Length > 0) Require(drawn[^1].End == points[^1], "Stroke extended beyond the latest measured knot.");
             var actual = (EChartsCurve.Segment[])typeof(TrafficSeriesDrawing).GetField("_currentSegments", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(series)!;
             if (previous.Length > 0)
             {
                 var shift = (oldOrigin - chartOrigin).TotalSeconds;
                 var left = Math.Max(oldEnd - 60, Math.Max(oldPoints[0].X, points[0].X - shift));
-                var right = oldPoints[^2].X;
+                var right = oldPoints[^1].X;
                 for (var x = left; x <= right; x += .071)
                 {
                     Require(Math.Abs(SampleCurve.ValueAt(oldPoints, previous, x) - SampleCurve.ValueAt(points, actual, x + shift)) < 1e-8,
@@ -95,7 +96,7 @@ internal static class LiveCurveRegression
             previous = actual; oldPoints = points; oldOrigin = chartOrigin; oldEnd = end;
         }
         Require(checkedValues > 50000, "The stream did not exercise enough historical coordinates.");
-        Console.WriteLine($"Live curve stability PASS: {checkedValues} settled coordinates stable over 160s; complete Hermite cubics, no subdivided seams, 4.2/5.8s arrivals, fixed grid, live edge, varying Y scale, pruning and true knots.");
+        Console.WriteLine($"Live curve stability PASS: {checkedValues} settled coordinates stable over 160s; complete Bezier cubics, no subdivided seams, 4.2/5.8s arrivals, fixed grid, live edge, varying Y scale, pruning and true knots.");
     }
 
     private static void VerifySamplingClock()
@@ -118,17 +119,17 @@ internal static class LiveCurveRegression
                 timeline.Observe(wall, period, wall);
                 var latest = samples[^1]; var at = (latest.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds;
                 var end = timeline.Read(wall) + sampling.Read(wall, at - timeline.Read(wall));
-                Require(end >= at - 1e-8 && end - at <= TrafficSeriesDrawing.HoldSeconds(period),
-                    "Live edge failed to include the newest measurement or exceeded its hold.");
+                Require(end >= at - 1e-8 && end - at <= period + 2,
+                    "Live edge failed to include the newest measurement or lagged behind the clock.");
                 minimumCoverage = Math.Min(minimumCoverage, end - at);
                 if (previous is { } old) Require(end - old is >= .089999 and <= .110001, "Phase correction paused or jumped playback.");
                 var phase = (latest.Timestamp - latest.ReceivedAt!.Value).TotalSeconds;
                 Require(Math.Abs(wall - (end - phase)) < 1.1, "Phase correction extended latency beyond sampling jitter.");
                 previous = end;
             }
-            Require(minimumCoverage >= -1e-8, $"Right edge became empty after cadence drift at {period}s: {minimumCoverage}.");
+            Require(minimumCoverage >= -1e-8, $"Latest point was clipped after cadence drift at {period}s: {minimumCoverage}.");
         }
-        Console.WriteLine("Sampling clock PASS: 3 simulated hours at 2.5/5/10s, receive jitter and slow drift; continuously covered right edge, live display, monotonic motion.");
+        Console.WriteLine("Sampling clock PASS: 3 simulated hours at 2.5/5/10s, receive jitter and slow drift; latest point always visible, live display, monotonic motion.");
     }
 
     private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }

@@ -111,10 +111,16 @@ internal static class TrafficDeliveryRegression
                         var series = typeof(TrafficChart).GetField("_downloadSeries", Private)!.GetValue(chart)!;
                         var segments = (EChartsCurve.Segment[])series.GetType().GetField("_drawnSegments", Private)!.GetValue(series)!;
                         Require(segments.Length > 0, "The live fixture lost its rendered curve.");
+                        var source = (IReadOnlyList<TrafficSample>)typeof(TrafficChart).GetField("_renderSamples", Private)!.GetValue(chart)!;
+                        var latest = source.Last(s => s.HasDownloadSample);
+                        var chartOrigin = (DateTimeOffset)typeof(TrafficChart).GetField("_sampleOrigin", Private)!.GetValue(chart)!;
+                        var endpoint = segments[^1].End;
+                        Require(endpoint.X == (latest.Timestamp - chartOrigin).TotalSeconds &&
+                            endpoint.Y == -latest.DownloadBytesPerSecond / 1024d, "Drawn endpoint differs from the last measurement.");
                         var transform = (MatrixTransform)typeof(TrafficChart).GetField("_plotTransform", Private)!.GetValue(chart)!;
-                        var lead = transform.Transform(segments[^1].End).X - (chart.ActualWidth - 16);
+                        var lead = transform.Transform(endpoint).X - (chart.ActualWidth - 16);
                         minimumLead = Math.Min(minimumLead, lead);
-                        Require(lead >= -1.75, $"The real-time curve fell short of the right edge by {-lead:F2}px at {watch.Elapsed.TotalSeconds:F2}s.");
+                        Require(lead <= .001 && lead >= -7 * transform.Matrix.M11, "Latest measured knot is hidden or stale.");
                         // Different devices can have different estimated grid
                         // phases; compare their original receive-time clocks.
                         var rendered = ReceiveTime();
@@ -127,7 +133,7 @@ internal static class TrafficDeliveryRegression
                     var bitmap = new RenderTargetBitmap((int)chart.ActualWidth, (int)chart.ActualHeight, 96, 96, PixelFormats.Pbgra32);
                     bitmap.Render(chart); var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
                     using var file = File.Create(Path.Combine(output, "native-delivery-soak.png")); encoder.Save(file);
-                    Console.WriteLine($"Traffic delivery soak PASS: {watch.Elapsed.TotalSeconds:F1}s, {observations} rendered observations, 5-second real arrivals, busy input, {interaction} device/range switches, minimum right-edge coverage {minimumLead:F2}px.");
+                    Console.WriteLine($"Traffic delivery soak PASS: {watch.Elapsed.TotalSeconds:F1}s, {observations} rendered observations, 5-second real arrivals, busy input, {interaction} device/range switches, minimum endpoint offset {minimumLead:F2}px.");
                 }
                 finally { load = false; cancellation.Cancel(); producer.GetAwaiter().GetResult(); }
             }

@@ -4,29 +4,18 @@ namespace LanPod.Controls;
 
 internal static class SampleCurve
 {
-    // Shape-preserving Hermite interpolation in sample space. Flat boundaries
-    // join the live hold and keep isolated peaks symmetric in either direction.
+    // Each measured interval is final on arrival. Horizontal tangents at both
+    // knots allow any subsequent direction without overshoot or a retroactive edit.
     internal static EChartsCurve.Segment[] Build(IReadOnlyList<Point> points)
     {
         if (points.Count < 2) return [];
         var segments = new EChartsCurve.Segment[points.Count - 1];
-        var slope = 0d;
         for (var i = 1; i < points.Count; i++)
         {
             var a = points[i - 1]; var b = points[i];
-            var h = b.X - a.X;
-            var nextSlope = 0d;
-            if (i + 1 < points.Count)
-            {
-                var c = points[i + 1];
-                var k = c.X - b.X;
-                var left = (b.Y - a.Y) / h; var right = (c.Y - b.Y) / k;
-                if (left * right > 0)
-                    nextSlope = 3 * (h + k) / ((h + 2 * k) / left + (2 * h + k) / right);
-            }
-            segments[i - 1] = new(a, new(a.X + h / 3, a.Y + slope * h / 3),
-                new(b.X - h / 3, b.Y - nextSlope * h / 3), b);
-            slope = nextSlope;
+            // Short handles keep a sustained rise close to a straight line.
+            var handle = (b.X - a.X) / 4;
+            segments[i - 1] = new(a, new(a.X + handle, a.Y), new(b.X - handle, b.Y), b);
         }
         return segments;
     }

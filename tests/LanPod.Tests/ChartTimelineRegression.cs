@@ -120,21 +120,23 @@ internal static class ChartTimelineRegression
                 var offset = (y * bitmap.PixelWidth + x) * 4;
                 Check(pixels[offset + 1] > 100 && pixels[offset + 3] > 100,
                     "The zero-valued stroke remains visible below the baseline center");
-                var liveAt = WholeSecond(DateTimeOffset.Now);
+                var liveAt = DateTimeOffset.Now.AddSeconds(-4);
                 chart.Samples = [new(liveAt.AddSeconds(-10), 0, 1024) { HasUploadSample = false }, new(liveAt.AddSeconds(-5), 0, 1024) { HasUploadSample = false }, new(liveAt, 0, 1024) { HasUploadSample = false }];
                 foreach (var range in new[] { 1, 5, 10 })
                 {
                     chart.RangeMinutes = range; Pump(300);
-                    Check(HasGreenAtRight(chart, 1024), $"The live {range}-minute curve reaches the right edge between real samples");
+                    var endpoint = transform.Transform(new System.Windows.Point(10, -1));
+                    Check(HasGreenAtRight(chart, 1024, (int)endpoint.X) && !HasGreenAtRight(chart, 1024),
+                        $"The {range}-minute curve ends at the measured point with no unmeasured tail");
                 }
                 Check(chart.Samples.Count == 3, "Buffered presentation does not add fabricated samples");
-                Capture(chart, "continuous-buffered-edge");
+                Capture(chart, "measured-edge");
                 chart.DeviceKey = "offset-right-edge";
                 var receivedAt = DateTimeOffset.Now.AddSeconds(-4.8);
                 chart.Samples = Enumerable.Range(0, 15).Select(i => new TrafficSample(receivedAt.AddSeconds((i - 14) * 5 - 4), 0, 1024)
                     { ReceivedAt = receivedAt.AddSeconds((i - 14) * 5), IntervalSeconds = 5, HasUploadSample = false }).ToArray();
                 Pump(120);
-                Check(HasGreenAtRight(chart, 1024), "A four-second sampling phase offset cannot leave an empty right edge");
+                Check(!HasGreenAtRight(chart, 1024), "A sampling phase offset cannot create a false tail");
                 var phasePresentation = (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)!;
                 Check(Math.Abs((DateTimeOffset.Now - phasePresentation).TotalSeconds - 4) < .2,
                     "The viewport applies the four-second coordinate phase without any playback delay");
@@ -170,7 +172,7 @@ internal static class ChartTimelineRegression
 
     private static DateTimeOffset WholeSecond(DateTimeOffset time) => time.AddTicks(-(time.Ticks % TimeSpan.TicksPerSecond));
 
-    private static bool HasGreenAtRight(TrafficChart chart, long value)
+    private static bool HasGreenAtRight(TrafficChart chart, long value, int? column = null)
     {
         var transform = (MatrixTransform)typeof(TrafficChart).GetField("_plotTransform", Private)!.GetValue(chart)!;
         var y = transform.Transform(new System.Windows.Point(0, -value / 1024d)).Y;
@@ -178,7 +180,7 @@ internal static class ChartTimelineRegression
         bitmap.Render(chart);
         var pixels = new byte[bitmap.PixelWidth * bitmap.PixelHeight * 4];
         bitmap.CopyPixels(pixels, bitmap.PixelWidth * 4, 0);
-        var x = (int)(chart.ActualWidth - 17);
+        var x = column ?? (int)(chart.ActualWidth - 17);
         for (var row = Math.Max(0, (int)y - 2); row <= Math.Min(bitmap.PixelHeight - 1, (int)y + 2); row++)
         {
             var index = (row * bitmap.PixelWidth + x) * 4;

@@ -39,12 +39,6 @@ export function trafficCurveScale(curves, left, right, factor = 1) {
   return span<=0?{min:0,max:maximum*1.2}:{min:Math.max(0,minimum-span*.1),max:maximum+span*.1};
 }
 
-function curveLowerBound(points,x) {
-  let left=0,right=points.length;
-  while(left<right){const middle=(left+right)>>1;if(points[middle][0]<x)left=middle+1;else right=middle;}
-  return left;
-}
-
 function cubic(a,b,c,d,t) { const u=1-t; return u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d; }
 
 export function trafficCurveValue(points,segments,x) {
@@ -148,8 +142,6 @@ export function trafficHoverIndex(samples, x, left, right) {
   return samples[index].placeholder ? null : index;
 }
 
-const holdMilliseconds=interval=>(Math.max(.001,Math.min(60,interval))+2)*1000;
-
 export function trafficHoverSample(samples, target, start, end, intervalSeconds = 5) {
   if(target<start||target>end)return null;
   let selected=null,distance=Infinity;
@@ -158,9 +150,6 @@ export function trafficHoverSample(samples, target, start, end, intervalSeconds 
     const candidate=Math.abs(point.time-target);
     if(candidate<distance){selected=index;distance=candidate;}
   });
-  const last=samples.at(-1);
-  if(selected>0 && selected===samples.length-1 && target>=last.time && !last.startsNewSegment &&
-      end-last.time<=holdMilliseconds(last.intervalSeconds??intervalSeconds))return selected;
   // Use a sample's vertical column without borrowing across a missing interval.
   return distance<=Math.max(.001,selected==null?intervalSeconds:samples[selected].intervalSeconds??intervalSeconds)*500?selected:null;
 }
@@ -193,82 +182,31 @@ export function prepareTrafficData(samples) {
   }
   return [...byTime.values()].sort((a,b)=>a.time-b.time);
 }
-// Weighted harmonic interior slopes, matching SampleCurve.Build. Flat
-// boundaries join the temporary live hold without inventing another knot.
+// Local horizontal-handle Bezier segments match SampleCurve.Build. Appending a
+// measurement cannot change either control of a previously drawn interval.
 export function sampleSegments(points) {
   const segments=[];
-  let slope=0;
   for(let i=1;i<points.length;i++){
-    const a=points[i-1],b=points[i],c=points[i+1],h=b[0]-a[0];
-    let next=0;
-    if(c){
-      const k=c[0]-b[0],left=(b[1]-a[1])/h,right=(c[1]-b[1])/k;
-      if(left*right>0)next=3*(h+k)/((h+2*k)/left+(2*h+k)/right);
-    }
-    segments.push([a,[a[0]+h/3,a[1]+slope*h/3],[b[0]-h/3,b[1]-next*h/3],b]);
-    slope=next;
+    const a=points[i-1],b=points[i],handle=(b[0]-a[0])/4;
+    segments.push([a,[a[0]+handle,a[1]],[b[0]-handle,b[1]],b]);
   }
   return segments;
 }
 
-export class EChartsLiveCurve {
-  constructor(){this.motion=new Map();}
-  active(now,duration){return [...this.motion.values()].some(m=>m.active(now,duration));}
-}
-
-export function trafficSeries(samples, direction, x, y, bottom, motion = null, motionDuration = 220,
-  projection = {x:1,y:1}, samplesChanged = true, tick = performance.now(), liveCurve = null, holdUntil = null) {
-  // Native GetRenderableSampleSegments skips unknown slots and joins the real
-  // samples on both sides, without adding zero-valued intermediate controls.
-  const points = samples
-    .filter((p) => !p.placeholder && p[direction] != null)
-    .map((p) => [x(p.time), y(p[direction])]);
-  const real=samples.filter(p=>!p.placeholder && p[direction]!=null);
+export function trafficSeries(samples, direction, x, y, bottom) {
   const runs=[];let run=[];
   for(const sample of samples){
     if(sample.startsNewSegment&&run.length){runs.push(run);run=[];}
     if(!sample.placeholder&&sample[direction]!=null)run.push([x(sample.time),y(sample[direction])]);
   }
   if(run.length)runs.push(run);
-  if(liveCurve)motion=liveCurve.motion;
-  let segments=runs.flatMap(sampleSegments);
-  const changing=new Set();
-  if(motion){
-    const timeAt=x=>{
-      let i=Math.min(points.length-1,curveLowerBound(points,x));
-      if(i>0&&Math.abs(points[i-1][0]-x)<Math.abs(points[i][0]-x))i--;
-      return real[i].receivedTime??real[i].time;
-    };
-    const activeKeys=new Set();
-    segments=segments.map(target=>{
-      const key=`${direction}:${timeAt(target[0][0])}:${timeAt(target[3][0])}`;
-      activeKeys.add(key);
-      const value=motion.get(key)??new ChartControlMotion(target,tick);
-      value.retarget(target,tick,motionDuration,samplesChanged);
-      motion.set(key,value);
-      if(value.active(tick,motionDuration))changing.add(target[3]);
-      return value.read(tick,motionDuration);
-    });
-    for(const key of motion.keys())if(key.startsWith(direction+":")&&!activeKeys.has(key))motion.delete(key);
-  }
-  if(motion)for(let i=1;i<segments.length;i++){
-    const a=segments[i-1],b=segments[i];
-    if(a[3]!==b[0]||!changing.has(b[0]))continue;
-    const dy=(a[3][1]-a[2][1])*(b[3][0]-b[0][0])/(a[3][0]-a[0][0]);
-    b[1][1]=Math.max(Math.min(b[0][1],b[3][1]),Math.min(Math.max(b[0][1],b[3][1]),b[0][1]+dy));
-  }
-  // Keep the hold out of bounds, hover and sample history.
-  const last=points.at(-1);
-  let drawn=segments;
-  if(holdUntil!=null && runs.at(-1)?.length>1 && last && real.at(-1)===samples.at(-1)){
-    const stop=[x(holdUntil),last[1]];
-    drawn=[...segments,[last,last,stop,stop]];
-  }
+  const points=runs.flat();
+  const segments=runs.flatMap(sampleSegments);
   const dots=runs.filter(run=>run.length===1).map(([p])=>`M${p.join(",")}l0,0`).join("");
-  const path = trafficCurve(points, drawn)+dots;
+  const path = trafficCurve(points, segments)+dots;
   let area="",group=[];
   function closeArea(){if(group.length){area+=trafficCurve([group[0][0]],group)+`L${group.at(-1)[3][0]},${bottom}L${group[0][0][0]},${bottom}Z`;group=[];}}
-  for(const segment of drawn){if(group.length&&segment[0][0]!==group.at(-1)[3][0])closeArea();group.push(segment);}
+  for(const segment of segments){if(group.length&&segment[0][0]!==group.at(-1)[3][0])closeArea();group.push(segment);}
   closeArea();
   return { path, area, points, segments };
 }
@@ -344,30 +282,6 @@ export class ChartValueMotion {
   }
 }
 
-export class ChartControlMotion {
-  constructor(target,started){this.target=target;this.started=started;this.offsets=[[0,0],[0,0]];}
-  retarget(target,now,duration,samplesChanged){
-    if(samplesChanged){
-      const shift=target[0][0]-this.target[0][0];
-      if(this.target.every((p,i)=>Math.abs(p[0]+shift-target[i][0])<1e-9&&Math.abs(p[1]-target[i][1])<1e-9)){
-        this.target=target;return;
-      }
-      const current=this.read(now,duration);
-      this.offsets=[1,2].map(i=>[current[i][0]+shift-target[i][0],current[i][1]-target[i][1]]);
-      this.started=now;
-    }
-    this.target=target;
-  }
-  active(now,duration){return duration>0&&now-this.started<duration&&this.offsets.some(p=>p.some(v=>v!==0));}
-  read(now,duration){
-    const remaining=new ChartValueMotion(1,0,this.started).read(now,duration),a=this.target[0],b=this.target[3];
-    if(!remaining)return [a,[...this.target[1]],[...this.target[2]],b];
-    const controls=[1,2].map((i,j)=>this.target[i].map((v,k)=>
-      Math.max(Math.min(a[k],b[k]),Math.min(Math.max(a[k],b[k]),v+this.offsets[j][k]*remaining))));
-    return [a,...controls,b];
-  }
-}
-
 export class ChartHoverMotion {
   constructor(){this.reset();}
   update(key,target,hasUpload,hasDownload,now,duration=160){
@@ -406,7 +320,6 @@ export class TrafficChart {
     this.sourceReference = null;
     this.presentationClock = new ChartTimeline();
     this.samplingClock = new ChartSamplingClock();
-    this.liveCurves={download:new EChartsLiveCurve(),upload:new EChartsLiveCurve()};
     element.innerHTML = `<svg viewBox="0 0 640 232" preserveAspectRatio="none" aria-hidden="true"><defs>${["download", "upload"].map((direction) => `<linearGradient id="${direction}-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-opacity=".15"/><stop offset="100%" stop-opacity="0"/></linearGradient>`).join("")}</defs><g class="chart-grid"></g><path class="chart-area download" fill="url(#download-fill)"/><path class="chart-line download"/><path class="chart-area upload" fill="url(#upload-fill)"/><path class="chart-line upload"/><g class="chart-cursor" visibility="hidden"><path class="cursor-rule"/><circle class="download-point" r="4"/><circle class="upload-point" r="4"/></g></svg><div class="chart-empty" data-i18n="等待新的流量采样">等待新的流量采样</div><output class="chart-tooltip" hidden></output>`;
     const svg=element.querySelector("svg"), ns="http://www.w3.org/2000/svg";
     const clip=document.createElementNS(ns,"clipPath");clip.id="traffic-plot-clip";
@@ -526,21 +439,16 @@ export class TrafficChart {
     const wall=this.presentationClock.read(tick/1000);
     const phase=this.samplingClock.read(tick/1000,(latest?.time??-Infinity)/1000-wall);
     const frameNow=Math.max(latest?.time??-Infinity,(wall+phase)*1000);
-    const expires=latest?.time+holdMilliseconds(latest?.intervalSeconds??interval);
-    const holdUntil=frameNow<=expires?expires:null;
-    if(holdUntil!==this.holdUntil){this.seriesDirty=true;this.holdUntil=holdUntil;}
     this.end=frameNow;this.start=frameNow-presentationRange*60000;
-    if(this.seriesDirty||this.seriesAnimating) {
+    if(this.seriesDirty) {
       for(const direction of ["download","upload"]) {
-        const curve=trafficSeries(this.samples,direction,t=>(t-this.sampleOrigin)/1000,v=>-v/1024,0,
-          null,dataDuration,null,samplesChanged,tick,this.liveCurves[direction],holdUntil);
+        const curve=trafficSeries(this.samples,direction,t=>(t-this.sampleOrigin)/1000,v=>-v/1024,0);
         const {path,area}=curve;
         const nodes=this.seriesNodes[direction];
         nodes.curve=curve;
         if(nodes.line.getAttribute("d")!==path)nodes.line.setAttribute("d",path);
         if(nodes.area.getAttribute("d")!==area)nodes.area.setAttribute("d",area);
       }
-      this.seriesAnimating=Object.values(this.liveCurves).some(c=>c.active(tick,dataDuration));
       this.seriesDirty=false;
     }
     this.targetScale=trafficCurveScale(Object.values(this.seriesNodes).map(nodes=>nodes.curve),
@@ -605,8 +513,6 @@ export class TrafficChart {
     this.clear();
     this.presentationClock.reset();
     this.samplingClock.reset();
-    this.holdUntil=null;
-    this.liveCurves={download:new EChartsLiveCurve(),upload:new EChartsLiveCurve()};
     this.max=this.min=this.maxMotion=this.minMotion=null;
     this.rangeScaleFrom=null;
     this.rangeMotion=new ChartValueMotion(this.range);

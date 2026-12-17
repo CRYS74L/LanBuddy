@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ChartTimeline, ChartSamplingClock, trafficViewportScale, trafficSeries, trafficCurveValue, EChartsLiveCurve, sampleSegments, TRAFFIC_DATA_UPDATE_MS, ChartValueMotion } from "../src/LanPod.App/Web/chart.js";
+import { ChartTimeline, ChartSamplingClock, trafficViewportScale, trafficSeries, trafficCurveValue, sampleSegments, TRAFFIC_DATA_UPDATE_MS, ChartValueMotion } from "../src/LanPod.App/Web/chart.js";
 
 const samples = [
   { time: 0, download: 100, upload: 100 },
@@ -42,21 +42,21 @@ test("a flat visible interval keeps its scale while a hidden peak waits in the b
     assert.deepEqual(trafficViewportScale(samples,1,now),{min:0,max:120});
 });
 
-test("streaming keeps complete Hermite cubics and settled history stable without extending the buffer", () => {
-  const live=new EChartsLiveCurve(),clock=new ChartTimeline();
+test("streaming keeps complete Bezier cubics and settled history stable without extending the buffer", () => {
+  const clock=new ChartTimeline();
   let source=[],previous=null,checked=0;
   for(let i=0;i<180;i++){
     if(i%5===0)source.push({time:i*1000,receivedTime:i*1000+123,download:100+(i*193)%997});
     clock.observe(i,5,i);assert.equal(clock.read(i),i);
-    const frame=(tick,changed)=>trafficSeries(source,"download",t=>t/1000,v=>-v/1024,0,null,220,
-      {x:7.483333333333333,y:184.05228758161000+(i%7)*23.1234567},changed,tick,live);
-    const start=frame(i*1000,true),middle=frame(i*1000+110,false),curve=frame(i*1000+220,false);
+    const frame=()=>trafficSeries(source,"download",t=>t/1000,v=>-v/1024,0);
+    const start=frame(),middle=frame(),curve=frame();
+    if(previous?.segments.length)assert.deepEqual(start.segments.slice(0,previous.segments.length),previous.segments);
     const expected=sampleSegments(curve.points);
     assert.equal(curve.segments.length,Math.max(0,source.length-1),"A real interval was split into a visible seam");
     for(let j=0;j<expected.length;j++)for(let k=0;k<4;k++)for(let c=0;c<2;c++)
       assert.ok(Math.abs(curve.segments[j][k][c]-expected[j][k][c])<1e-9,"Settled geometry differs from the time-domain curve");
     if(previous?.segments.length){
-      const right=previous.points.at(-2)[0];
+      const right=previous.points.at(-1)[0];
       for(let x=previous.points[0][0];x<=right;x+=.071){
         assert.ok(Math.abs(trafficCurveValue(previous.points,previous.segments,x)-trafficCurveValue(curve.points,curve.segments,x))<1e-8,
           `Settled history changed at wall=${i},x=${x}`);checked++;
@@ -71,18 +71,17 @@ test("streaming keeps complete Hermite cubics and settled history stable without
   assert.ok(checked>100000);
 });
 
-test("new terminal controls use the longer refresh duration while Y scaling alone cannot reshape any part",()=>{
-  const live=new EChartsLiveCurve();
+test("appending and scaling preserve all previous intervals from the first frame",()=>{
   const samples=[{time:0,download:700},{time:5000,download:300},{time:10000,download:800}];
-  const draw=(data,tick,changed,y)=>trafficSeries(data,"download",t=>t/1000,v=>-v/1024,0,null,TRAFFIC_DATA_UPDATE_MS,{x:12,y},changed,tick,live);
-  const original=draw(samples,0,true,180);
-  const scaled=draw(samples,1000,true,800);
-  assert.equal(original.path,scaled.path,"An automatic axis change altered ECharts' calculation metric");
+  const draw=scale=>trafficSeries(samples,"download",t=>t/1000,v=>-v*scale,0);
+  const original=draw(1);
+  const scaled=draw(800);
+  assert.deepEqual(scaled.segments.map(s=>s.map(([x,y])=>[x,y/800])),original.segments);
   samples.push({time:15000,download:1200});
-  const start=draw(samples,2000,true,30),middle=draw(samples,2700,false,30),end=draw(samples,2000+TRAFFIC_DATA_UPDATE_MS,false,30);
-  assert.notEqual(start.path,middle.path);assert.notEqual(middle.path,end.path);
+  const start=draw(1),end=draw(1);
+  assert.equal(start.path,end.path);
   assert.equal(start.segments.length,3);assert.equal(end.segments.length,3);
-  assert.deepEqual(end.segments[0],original.segments[0]);
+  assert.deepEqual(end.segments.slice(0,-1),original.segments);
 });
 
 test("viewport shares the sampling phase so a four-second coordinate offset cannot create a right-edge gap",()=>{
@@ -128,7 +127,7 @@ test("slow cadence drift and polling jitter stay covered without pausing, retimi
   }
 });
 
-test("curve and axis refresh share a longer interruptible duration while the selector retains 220ms",()=>{
+test("axis contraction uses a longer interruptible duration while the selector retains 220ms",()=>{
   const motion=new ChartValueMotion(120000,12000,1000);
   assert.ok(motion.read(1270,TRAFFIC_DATA_UPDATE_MS)>12000);
   assert.equal(motion.read(1000+TRAFFIC_DATA_UPDATE_MS,TRAFFIC_DATA_UPDATE_MS),12000);
@@ -140,13 +139,15 @@ test("curve and axis refresh share a longer interruptible duration while the sel
   assert.equal(motion.read(1000,0),12000);
 });
 
-test("unchanged snapshots do not restart the long refresh transition",()=>{
-  const live=new EChartsLiveCurve(),samples=[{time:0,download:700},{time:5000,download:300},{time:10000,download:800}];
-  const draw=(tick)=>trafficSeries(samples,"download",t=>t/1000,v=>-v/1024,0,null,TRAFFIC_DATA_UPDATE_MS,{x:12,y:180},true,tick,live);
-  draw(0);samples.push({time:15000,download:1200});const start=draw(2000),middle=draw(2700);
-  assert.notEqual(start.path,middle.path);
-  let end;for(let tick=2800;tick<=3800;tick+=100)end=draw(tick);
-  assert.ok(!live.active(3800,TRAFFIC_DATA_UPDATE_MS),"An identical sample kept restarting the animation");
+test("unchanged snapshots preserve the entire curve",()=>{
+  const samples=[{time:0,download:700},{time:5000,download:300},{time:10000,download:800}];
+  const draw=()=>trafficSeries(samples.map(s=>({...s})),"download",t=>t/1000,v=>-v/1024,0);
+  const old=draw();
+  samples.push({time:15000,download:1200});
+  const start=draw();
+  assert.ok(start.path.startsWith(old.path));
+  const end=draw();
+  assert.deepEqual(end,start,"An identical snapshot changed the finished curve");
   const expected=sampleSegments(end.points);
   for(let i=0;i<expected.length;i++)for(let j=0;j<4;j++)for(let k=0;k<2;k++)
     assert.ok(Math.abs(end.segments[i][j][k]-expected[i][j][k])<1e-9);

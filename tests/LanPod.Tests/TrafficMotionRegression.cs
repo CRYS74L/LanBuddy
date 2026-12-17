@@ -183,12 +183,14 @@ internal static class TrafficMotionRegression
         chart.Samples = samples; Pump(700);
         var series = typeof(TrafficChart).GetField("_downloadSeries", PrivateInstance)!.GetValue(chart)!;
         EChartsCurve.Segment[] Segments() => (EChartsCurve.Segment[])series.GetType().GetField("_currentSegments", PrivateInstance)!.GetValue(series)!;
+        var beforeAppend = Segments();
         chart.Samples = samples.Append(new TrafficSample(now.AddSeconds(-2), 0, 80000)).ToArray();
         Pump(700); var middle = Segments();
         // Repeated metadata delivery must not restart an unchanged curve.
         chart.Samples = chart.Samples.ToArray();
         Pump(1200); var final = Segments();
-        Require(!middle.SequenceEqual(final), "Data refresh already settled at the old selector duration.");
+        Require(middle.Length == beforeAppend.Length + 1 && middle.Take(beforeAppend.Length).SequenceEqual(beforeAppend)
+            && middle.SequenceEqual(final), "Appending a sample altered a previously drawn interval.");
         Pump(100); Require(final.SequenceEqual(Segments()), "Data refresh did not finish after 1800ms.");
         Require(chart.AnimationMilliseconds == 220, "Extending data refresh also changed the range selector duration.");
 
@@ -206,7 +208,7 @@ internal static class TrafficMotionRegression
         scale = (ChartValueMotion)typeof(TrafficChart).GetField("_scaleTopMotion", PrivateInstance)!.GetValue(chart)!;
         tick = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
         Require(scale.Read(tick, TrafficChart.DataUpdateDurationSeconds) == scale.To, "Y-axis contraction did not finish at 1800ms.");
-        Console.WriteLine("Data refresh PASS: curve and Y contraction remain intermediate after 700ms and finish after 1800ms; selector remains 220ms.");
+        Console.WriteLine("Data refresh PASS: curve stays fixed while Y contraction finishes after 1800ms; selector remains 220ms.");
     }
 
     private static void CheckFooterAlignment(MainWindow window, string theme)

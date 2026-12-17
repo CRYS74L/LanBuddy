@@ -38,22 +38,31 @@ internal static class TrafficSampleGrid
                 // below keeps that phase fixed on subsequent updates.
                 origin = Math.Min(origin, (samples[i].ReceivedAt ?? samples[i].Timestamp).UtcTicks - slots[i - first] * ticks);
             }
-            // Once a sampling slot has been presented, later arrival jitter must
-            // not move that slot (or any earlier point) on the time axis.
-            for (var i = first; retained is not null && i < end; i++)
-                if (retained.TryGetValue(samples[i].ReceivedAt ?? samples[i].Timestamp, out var anchor) &&
-                    anchor.IntervalSeconds == seconds)
-                { origin = anchor.Timestamp.UtcTicks - slots[i - first] * ticks; break; }
-            if (result.Count > 0 && origin <= result[^1].Timestamp.UtcTicks)
-                origin += ((result[^1].Timestamp.UtcTicks - origin) / ticks + 1) * ticks;
+            // A later cadence estimate can change the proposed grid for the
+            // entire buffer. Preserve every published slot and gap, anchoring
+            // only the unseen suffix to the last published timestamp.
             for (var i = first; i < end; i++)
-                result.Add(samples[i] with {
-                    Timestamp = new DateTimeOffset(origin + slots[i - first] * ticks, TimeSpan.Zero).ToOffset(samples[i].Timestamp.Offset),
-                    ReceivedAt = samples[i].ReceivedAt ?? samples[i].Timestamp,
+            {
+                var sample = samples[i];
+                var received = sample.ReceivedAt ?? sample.Timestamp;
+                var offset = slots[i - first] * ticks;
+                if (retained is not null && retained.TryGetValue(received, out var prior))
+                {
+                    result.Add(sample with { Timestamp = prior.Timestamp, ReceivedAt = received,
+                        IntervalSeconds = prior.IntervalSeconds, StartsNewSegment = prior.StartsNewSegment });
+                    origin = prior.Timestamp.UtcTicks - offset;
+                    continue;
+                }
+                if (result.Count > 0 && origin + offset <= result[^1].Timestamp.UtcTicks)
+                    origin += ((result[^1].Timestamp.UtcTicks - origin - offset) / ticks + 1) * ticks;
+                result.Add(sample with {
+                    Timestamp = new DateTimeOffset(origin + offset, TimeSpan.Zero).ToOffset(sample.Timestamp.Offset),
+                    ReceivedAt = received,
                     IntervalSeconds = seconds,
-                    StartsNewSegment = samples[i].StartsNewSegment || first > 0 && i == first ||
+                    StartsNewSegment = sample.StartsNewSegment || first > 0 && i == first ||
                         i > first && slots[i - first] - slots[i - first - 1] > 1
                 });
+            }
         }
     }
 

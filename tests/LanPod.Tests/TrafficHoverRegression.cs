@@ -57,9 +57,10 @@ internal static class TrafficHoverRegression
                     "Hover exposed a peak that is still outside the buffered viewport.");
                 Require(TrafficChart.FindHoverSample(sparse, origin.AddSeconds(18), origin, origin.AddSeconds(35), 5) is null,
                     "Hover borrowed an old value across a sampling interruption.");
-                Require(TrafficChart.FindHoverSample(sparse, origin.AddSeconds(35), origin, origin.AddSeconds(35), 5) == 2 &&
+                Require(TrafficChart.FindHoverSample(sparse, origin.AddSeconds(30), origin, origin.AddSeconds(35), 5) == 2 &&
+                    TrafficChart.FindHoverSample(sparse, origin.AddSeconds(35), origin, origin.AddSeconds(35), 5) is null &&
                     TrafficChart.FindHoverSample(sparse, origin.AddSeconds(38), origin, origin.AddSeconds(38), 5) is null,
-                    "A live hold must inspect the real endpoint and expire with the line.");
+                    "The last measurement must remain selectable without a phantom tail.");
                 Require(sparse[0].HasUploadSample == false && sparse[1].UploadBytesPerSecond == 0,
                     "Hover changed missing directions or real zeros.");
                 Console.WriteLine("Traffic hover PASS: vertical hit columns, synchronized 160ms motion, intermediate/final frames, interruptions, scrolling, disabled motion, hidden peaks, missing directions and real zeros.");

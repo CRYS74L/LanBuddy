@@ -24,13 +24,13 @@ internal static class TrafficRasterRegression
                         { StartsNewSegment = i == 130 || i == 200 }).ToArray();
                     var transform = new MatrixTransform(new Matrix(500 / range, 0, 0, 1.5, -25 * 500 / range, 200));
                     var series = new TrafficSeriesDrawing(upload, transform);
-                    series.SetSamples(samples, origin, 0, 0);
-                    series.VisibleBounds(25, 25 + range, 1, 0);
+                    series.SetSamples(samples, origin);
+                    series.VisibleBounds(25, 25 + range);
                     var optimized = new DrawingVisual();
                     using (var dc = optimized.RenderOpen())
                     {
                         dc.PushClip(new RectangleGeometry(new Rect(0, 0, 500, 240)));
-                        series.Draw(dc, Brushes.CornflowerBlue, 0, 210, 1, 0); dc.Pop();
+                        series.Draw(dc, Brushes.CornflowerBlue, 0, 210); dc.Pop();
                     }
                     var segments = Field<EChartsCurve.Segment[]>(series, "_currentSegments");
                     var points = samples.Select(s => new Point((s.Timestamp - origin).TotalSeconds,
@@ -57,14 +57,14 @@ internal static class TrafficRasterRegression
                     var geometry = Field<GeometryGroup>(series, "_line").Children.Single();
                     var geometryMatrix = Field<MatrixTransform>(series, "_geometryTransform").Matrix;
                     transform.Matrix = transform.Matrix with { OffsetX = transform.Matrix.OffsetX - 1 };
-                    using (var dc = new DrawingVisual().RenderOpen()) series.Draw(dc, Brushes.CornflowerBlue, 0, 210, 2, 0);
+                    using (var dc = new DrawingVisual().RenderOpen()) series.Draw(dc, Brushes.CornflowerBlue, 0, 210);
                     if (!ReferenceEquals(geometry, Field<GeometryGroup>(series, "_line").Children.Single()) ||
                         geometryMatrix != Field<MatrixTransform>(series, "_geometryTransform").Matrix)
                         throw new InvalidOperationException("Time scrolling invalidated retained curve geometry.");
-                    series.SetSamples(samples.Append(new TrafficSample(origin.AddSeconds(660), 200000, 300000)).ToArray(), origin, 3, 1.8);
+                    series.SetSamples(samples.Append(new TrafficSample(origin.AddSeconds(660), 200000, 300000)).ToArray(), origin);
                     for (var frame = 0; frame < 20; frame++)
                     {
-                        series.VisibleBounds(25, 25 + range, 3 + frame * .1, 1.8);
+                        series.VisibleBounds(25, 25 + range);
                         if (!ReferenceEquals(geometry, Field<GeometryGroup>(series, "_line").Children.Single()))
                             throw new InvalidOperationException("A control animation outside the viewport invalidated the visible curve cache.");
                     }

@@ -39,6 +39,14 @@ internal static class TrafficSampleGridRegression
                     SampleCurve.ValueAt(points, segments, center + delta)) < 1e-7, "A symmetric spike became asymmetric after alignment.");
             }
         }
+        var learning = new TrafficHistoryBuffer();
+        learning.Append(new(origin, 5, 10));
+        learning.Append(new(origin.AddSeconds(4.3), 10, 20));
+        var published = learning.ChartSnapshot(origin.AddSeconds(5));
+        learning.Append(new(origin.AddSeconds(10), 15, 30) { IntervalSeconds = 5 });
+        var learned = learning.ChartSnapshot(origin.AddSeconds(10));
+        Require(learned.Take(2).SequenceEqual(published) && learned[2].Timestamp > learned[1].Timestamp,
+            "Learning the source interval moved an already drawn segment.");
         var precision = new TrafficHistoryBuffer();
         precision.Append(new(origin.AddMilliseconds(125), 1, 2));
         precision.Append(new(origin.AddMilliseconds(375), 3, 4));

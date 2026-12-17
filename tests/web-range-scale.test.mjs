@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TrafficChart, ChartValueMotion, ChartTimeline, ChartSamplingClock, EChartsLiveCurve } from "../src/LanPod.App/Web/chart.js";
+import { TrafficChart, ChartValueMotion, ChartTimeline, ChartSamplingClock } from "../src/LanPod.App/Web/chart.js";
 
 // Exercise the production frame update and SVG transform with a controlled clock.
 function fixture(t, duration, highPeak = [510, 540]) {
@@ -21,7 +21,6 @@ function fixture(t, duration, highPeak = [510, 540]) {
     el: { clientWidth: 760, clientHeight: 220, querySelector: () => empty },
     range: 10, rangeControl: { querySelector: () => ({}) }, rangeMotion: new ChartValueMotion(10),
     presentationClock: new ChartTimeline(), samplingClock: new ChartSamplingClock(),
-    liveCurves: { download: new EChartsLiveCurve(), upload: new EChartsLiveCurve() },
     seriesNodes: Object.fromEntries(["download", "upload"].map(direction => [direction,
       { line: node(), area: node(), fill: node() }])), seriesLayer: node(),
     clear() {}, drawAxes() {}, drawCursor() {},
@@ -96,7 +95,7 @@ test("a peak leaving in the last frames cannot extend vertical scaling past the 
   assert.ok(chart.max < 60000, "The expired peak is still controlling the vertical scale.");
 });
 
-test("new measurements appear on arrival, hold only the displayed value and expire without adding knots", t => {
+test("new measurements appear on arrival, remain immutable between samples and never extend into unmeasured time", t => {
   const {chart,samples}=fixture(t,220);
   const now=chart.end+5000;
   const input=[...samples,{at:new Date(now+350).toISOString(),receivedAt:new Date(now).toISOString(),
@@ -108,10 +107,23 @@ test("new measurements appear on arrival, hold only the displayed value and expi
   const last=line.curve.segments.at(-1)[3];
   assert.equal(last[1],-4_000_000/1024);
   assert.equal(chart.seriesNodes.upload.curve.segments.at(-1)[3][1],-0);
+  const before=line.line.attributes.d, area=line.area.attributes.d;
+  assert.ok(before.endsWith(last.join(",")));
   draw(4000);
-  assert.ok(line.line.attributes.d.endsWith((last[0]+7)+","+last[1]));
+  assert.equal(line.line.attributes.d,before);
+  assert.equal(line.area.attributes.d,area);
+  assert.ok(chart.x(chart.samples.at(-1).time)<chart.right);
   assert.equal(chart.samples.length,input.length);
   draw(8100);
-  assert.ok(line.line.attributes.d.endsWith(last.join(",")));
-  assert.equal(chart.samples.length,input.length);
+  assert.equal(line.line.attributes.d,before);
+  assert.equal(line.area.attributes.d,area);
+  chart.update([...input,{at:new Date(now+8500).toISOString(),upload:900,download:0}],new Date(now+8500).toISOString(),10,5);
+  assert.ok(line.line.attributes.d.startsWith(before));
+  assert.equal(line.curve.segments.at(-1)[3][1],-0);
+  const appended=line.line.attributes.d;
+  for(const age of [50,700,1800,3000]){
+    chart.update(chart.cached[0],new Date(now+8500+age).toISOString(),10,5);
+    assert.equal(line.line.attributes.d,appended);
+  }
+  assert.equal(chart.samples.length,input.length+1);
 });

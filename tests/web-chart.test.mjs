@@ -15,7 +15,7 @@ test("chart ingestion preserves equally spaced subsecond coordinates and origina
  const actual=chartFunctions.prepareTrafficData(raw);
  assert.equal(actual.length,raw.length);
  actual.forEach((p,i)=>{assert.equal(p.time,origin+i*250);assert.equal(p.receivedTime,Date.parse(raw[i].receivedAt));});
- const curve=chartFunctions.trafficSeries(actual,"download",t=>(t-origin)/1000,v=>v,0,null,220,{x:120,y:4});
+ const curve=chartFunctions.trafficSeries(actual,"download",t=>(t-origin)/1000,v=>v,0);
  for(let i=0;i<100;i++){
   const d=i/400;
   assert.ok(Math.abs(chartFunctions.trafficCurveValue(curve.points,curve.segments,.5-d)-chartFunctions.trafficCurveValue(curve.points,curve.segments,.5+d))<1e-7);
@@ -106,16 +106,15 @@ test("range zoom retains whole-second samples and never interpolates measured ra
   }
 });
 
-test("zoom preserves Hermite controls without restarting sample motion", () => {
+test("zoom preserves normalized Bezier controls", () => {
   const samples = [{ time: 0, upload: 0 }, { time: 5000, upload: 30 }, { time: 10000, upload: 0 }];
-  const motion = new Map();
-  const first=chartFunctions.trafficSeries(samples,"upload",t=>t/1000,v=>-v,0,motion,220,{x:12,y:2},true,1000);
-  const initial=motion.get("upload:0:5000"),started=initial.started;
-  const second=chartFunctions.trafficSeries(samples,"upload",t=>t/1000,v=>-v,0,motion,220,{x:2,y:2},false,1050);
-  assert.equal(motion.get("upload:0:5000"),initial);
-  assert.equal(initial.started,started);
-  assert.deepEqual(second.points,first.points);
-  assert.deepEqual(second.segments,first.segments);
+  const draw=scale=>chartFunctions.trafficSeries(samples,"upload",t=>t*scale/1000,v=>-v,0);
+  const actual=draw(12).segments.map(s=>s.map(([x,y])=>[x/6,y]));
+  const expected=draw(2).segments;
+  actual.forEach((s,i)=>s.forEach(([x,y],j)=>{
+    assert.ok(Math.abs(x-expected[i][j][0])<1e-10);
+    assert.equal(y,expected[i][j][1]);
+  }));
 });
 
 test("retained series keeps byte-level rates before the viewport scales them", () => {
@@ -202,13 +201,13 @@ test("series connects real samples across placeholders without generating zero p
       50,
     ),
     {
-      path: "M0,30C30,30 60,20 90,20",
-      area: "M0,30C30,30 60,20 90,20L90,50L0,50Z",
+      path: "M0,30C22.5,30 67.5,20 90,20",
+      area: "M0,30C22.5,30 67.5,20 90,20L90,50L0,50Z",
       points: [
         [0, 30],
         [90, 20],
       ],
-      segments: [[[0,30],[30,30],[60,20],[90,20]]],
+      segments: [[[0,30],[22.5,30],[67.5,20],[90,20]]],
     },
   );
   assert.deepEqual(
@@ -261,7 +260,7 @@ test("traffic curve passes through every sample and preserves interior segments"
       [10, 0],
       [20, 10],
     ]),
-    "M0,10C3.3333333333333335,10 6.666666666666666,0 10,0C13.333333333333334,0 16.666666666666668,10 20,10",
+    "M0,10C2.5,10 7.5,0 10,0C12.5,0 17.5,10 20,10",
   );
   assert.equal(trafficCurve([[5, 8]]), "");
 });
@@ -331,18 +330,18 @@ test("ECharts geometry matches the original 6.0.0 package at every control point
  assert.ok(coordinates>15000);
 });
 
-test("appending samples animates controls without moving knots or changing timestamps",()=>{
- const motion=new Map(),initial=[{time:0,upload:0},{time:5000,upload:30},{time:10000,upload:10}];
- chartFunctions.trafficSeries(initial,"upload",t=>t/1000,v=>-v,0,motion,220,{x:12,y:2},true,1000);
+test("appending samples never moves the previous terminal controls or knots",()=>{
+ const initial=[{time:0,upload:0},{time:5000,upload:30},{time:10000,upload:10}];
+ const draw=data=>chartFunctions.trafficSeries(data,"upload",t=>t/1000,v=>-v,0);
+ const start=draw(initial);
  const appended=[...initial,{time:15000,upload:5}];
- const frame=t=>chartFunctions.trafficSeries(appended,"upload",v=>v/1000,v=>-v,0,motion,220,{x:12,y:2},t===1010,t);
- const start=frame(1010),middle=frame(1100),end=frame(1230);
- assert.notEqual(start.path,middle.path);assert.notEqual(middle.path,end.path);
- assert.deepEqual(start.points,initial.map(p=>[p.time/1000,-p.upload]).concat([[15,-5]]));
+ const middle=draw(appended),end=draw([...appended,{time:20000,upload:200}]);
+ assert.ok(middle.path.startsWith(start.path) && end.path.startsWith(middle.path));
+ assert.deepEqual(middle.points,initial.map(p=>[p.time/1000,-p.upload]).concat([[15,-5]]));
  for(const curve of [start,middle,end])assert.deepEqual(curve.segments.map(s=>s[3]),curve.points.slice(1));
  assert.deepEqual(end.segments,chartFunctions.sampleSegments(end.points));
  // Pruning the history's origin must not drag retained controls through time.
- const shifted=chartFunctions.trafficSeries(appended.slice(1),"upload",t=>(t-5000)/1000,v=>-v,0,motion,220,{x:12,y:2},true,1300);
+ const shifted=chartFunctions.trafficSeries(appended.slice(1),"upload",t=>(t-5000)/1000,v=>-v,0);
  assert.ok(shifted.segments.every(s=>s.slice(1,3).every(c=>c[0]>=s[0][0]&&c[0]<=s[3][0])));
 });
 test("wall time advances the viewport without generating traffic", () => {
@@ -382,10 +381,14 @@ test("left boundary retains predecessor points for clipping instead of dropping 
 test("multi-step peaks, valleys and alternating waves retain symmetry at subpixel spacing",()=>{
   for(const values of [[0,1,6,9,6,1,0],[7,2,8,1,8,2,7],[8,8,0,8,8],[0,0,1,1,9,1,1,0,0]]){
     const data=values.map((download,i)=>({time:i*250,download}));
-    const draw=(x,y)=>chartFunctions.trafficSeries(data,"download",t=>t/1000,v=>v,0,null,0,{x,y});
+    const draw=(x,y)=>chartFunctions.trafficSeries(data,"download",t=>x*t/1000,v=>v*y,0);
     const {segments,points}=draw(.1,.001);
     assert.equal(segments.length,values.length-1);
-    assert.deepEqual(segments,draw(20,10000).segments);
+    const large=draw(20,10000);
+    large.segments.forEach((s,i)=>s.forEach(([x,y],j)=>{
+      assert.ok(Math.abs(segments[i][j][0]-x/200)<1e-10);
+      assert.ok(Math.abs(segments[i][j][1]-y/1e7)<1e-10);
+    }));
     const at=x=>chartFunctions.trafficCurveValue(points,segments,x);
     for(let i=0;i<=1000;i++){
       const x=points.at(-1)[0]*i/1000;

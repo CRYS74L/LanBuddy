@@ -48,26 +48,26 @@ internal static class EChartsCurveRegression
                 var series = new TrafficSeriesDrawing(false, transform);
                 var origin = DateTimeOffset.UnixEpoch;
                 var samples = new[] { new TrafficSample(origin, 0, 0), new TrafficSample(origin.AddSeconds(5), 0, 30000), new TrafficSample(origin.AddSeconds(10), 0, 5000) };
-                series.SetSamples(samples, origin, 0, .22);
-                series.VisibleBounds(0, 10, 0, .22);
+                series.SetSamples(samples, origin);
+                series.VisibleBounds(0, 10);
                 var line = (GeometryGroup)typeof(TrafficSeriesDrawing).GetField("_line", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(series)!;
                 var retained = line.Children.Single();
                 transform.Matrix = new Matrix(12, 0, 0, 2, -1, 100);
-                series.VisibleBounds(0, 10, .016, .22);
+                series.VisibleBounds(0, 10);
                 Require(ReferenceEquals(retained, line.Children.Single()), "Pure time scrolling rebuilt an unchanged path.");
                 transform.Matrix = new Matrix(2, 0, 0, 2, -1, 100);
-                series.VisibleBounds(0, 10, .032, .22);
-                series.UpdateDrawing(Brushes.Blue, 0, 100, .032, .22);
+                series.VisibleBounds(0, 10);
+                series.UpdateDrawing(Brushes.Blue, 0, 100);
                 Require(ReferenceEquals(retained, line.Children.Single()) && line.Children.Single().IsFrozen,
                     "Zoom reshaped the frozen data-space curve.");
                 var appended = samples.Append(new TrafficSample(origin.AddSeconds(15), 0, 1000)).ToArray();
-                series.SetSamples(appended, origin, .05, .22);
-                series.VisibleBounds(0, 15, .05, .22);
+                series.SetSamples(appended, origin);
+                series.VisibleBounds(0, 15);
                 var first = line.Children.Single().ToString();
-                series.VisibleBounds(0, 15, .14, .22);
+                series.VisibleBounds(0, 15);
                 var middle = line.Children.Single().ToString();
-                series.VisibleBounds(0, 15, .28, .22);
-                Require(first != middle && middle != line.Children.Single().ToString(), "The terminal Hermite controls did not transition smoothly.");
+                series.VisibleBounds(0, 15);
+                Require(first == middle && middle == line.Children.Single().ToString(), "A completed segment changed after drawing.");
                 app = TestAppFactory.Create(); app.InitializeComponent();
                 app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 var output = Path.Combine(Environment.CurrentDirectory, ".tools", "echarts-integration", "evidence");
@@ -84,7 +84,7 @@ internal static class EChartsCurveRegression
                     var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
                     using var file = File.Create(Path.Combine(output, $"native-valley-{theme}.png")); encoder.Save(file);
                 }
-                Console.WriteLine("ECharts rendering PASS: continuous scrolling retains paths, range changes retain geometry, new terminal controls transition without subdividing the curve; native light/dark valley captures saved.");
+                Console.WriteLine("ECharts rendering PASS: continuous scrolling retains paths, range changes retain geometry, completed intervals remain fixed; native light/dark valley captures saved.");
             }
             catch (Exception e) { error = e; }
             finally { app?.Shutdown(); }
