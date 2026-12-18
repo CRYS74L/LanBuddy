@@ -79,7 +79,7 @@
 
 应用图标由 `scripts\GenerateIcon.ps1` 生成，源文件输出到 `src\LanPod.App\Assets\AppIcon.ico`。
 
-流量图用高斯加权显示趋势，以三次 B 样条平滑连接。短时尖峰会变矮、变宽。实时速率、悬停标记和提示数字均取自原始采样，标记可能与趋势线分开。用于回归对照的 Apache ECharts 6.0.0 算法说明见 [ThirdParty/echarts](src/LanPod.App/ThirdParty/echarts/UPSTREAM.md)。
+流量图用高斯加权显示趋势，以三次 B 样条平滑连接。短时尖峰会变矮、变宽。悬停圆点沿趋势线移动，提示数字和实时速率显示原始采样值。用于回归对照的 Apache ECharts 6.0.0 算法说明见 [ThirdParty/echarts](src/LanPod.App/ThirdParty/echarts/UPSTREAM.md)。
 
 ## 许可证
 

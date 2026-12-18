@@ -766,8 +766,14 @@ public sealed class TrafficChart : FrameworkElement
             MotionTime, MotionDurationSeconds > 0 ? ChartHoverMotion.DurationSeconds : 0);
         var indicatorPen = new Pen(WithOpacity(LabelBrush, .72), 1) { DashStyle = new DashStyle([4, 4], 0) };
         drawingContext.DrawLine(indicatorPen, new Point(frame.X, top), new Point(frame.X, bottom));
-        if (sample.HasUploadSample) DrawHoverPoint(drawingContext, new Point(frame.X, frame.UploadY), UploadBrush);
-        if (sample.HasDownloadSample) DrawHoverPoint(drawingContext, new Point(frame.X, frame.DownloadY), DownloadBrush);
+        // Evaluate the drawn path at the animated cursor, including mid-transition.
+        if (sample.HasUploadSample) DrawMarker(_uploadSeries, UploadBrush);
+        if (sample.HasDownloadSample) DrawMarker(_downloadSeries, DownloadBrush);
+        void DrawMarker(TrafficSeriesDrawing series, Brush brush)
+        {
+            var y = series.MarkerY(frame.X);
+            if (double.IsFinite(y)) DrawHoverPoint(drawingContext, new Point(frame.X, y), brush);
+        }
         boxX = Math.Clamp(frame.TooltipX, left, Math.Max(left, right - boxWidth));
         boxY = frame.TooltipY;
         var box = new Rect(boxX, boxY, boxWidth, boxHeight);

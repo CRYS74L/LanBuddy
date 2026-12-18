@@ -42,10 +42,11 @@ export function trafficCurveScale(curves, left, right, factor = 1) {
 function cubic(a,b,c,d,t) { const u=1-t; return u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d; }
 
 export function trafficCurveValue(points,segments,x) {
-  if(!segments.length)return points[0][1];
+  const epsilon=1e-7;
   let lo=0,hi=segments.length;
-  while(lo<hi){const middle=(lo+hi)>>1;if(segments[middle][3][0]<x)lo=middle+1;else hi=middle;}
-  if(lo===segments.length)return segments.at(-1)[3][1];
+  while(lo<hi){const middle=(lo+hi)>>1;if(segments[middle][3][0]<x-epsilon)lo=middle+1;else hi=middle;}
+  if(lo===segments.length||segments[lo][0][0]>x+epsilon)
+    return points.find(p=>Math.abs(p[0]-x)<=epsilon)?.[1]??NaN;
   return segmentValue(segments[lo],x);
 }
 
@@ -632,21 +633,25 @@ export class TrafficChart {
     const frame=this.hoverMotion.update(point.receivedTime??point.time,{x,uploadY:this.y(point.upload??0),downloadY:this.y(point.download??0),
       tooltipX:position.x,tooltipY:position.y},point.upload!=null,point.download!=null,performance.now(),
       matchMedia("(prefers-reduced-motion: reduce)").matches?0:160);
+    // Invert the current viewport at the animated cursor, not the target sample.
+    const seconds=(point.time-this.sampleOrigin)/1000+
+      (frame.x-x)*(this.end-this.start)/1000/(this.right-this.left);
     group.setAttribute("transform",`translate(${frame.x} 0)`);
     group.querySelector("path").setAttribute("d",`M0,${this.top}V${this.bottom}`);
     for (const direction of ["download", "upload"]) {
+      if(point[direction]==null)continue;
+      const {points,segments}=this.seriesNodes[direction].curve;
+      const value=trafficCurveValue(points,segments,seconds);
+      if(!Number.isFinite(value))continue;
       const circle = group.querySelector("." + direction + "-point");
       circle.setAttribute("r", "3.5");
       circle.setAttribute("stroke", "var(--tool-tip)");
       circle.setAttribute("stroke-width", "3");
       circle.setAttribute("paint-order", "stroke fill");
-      circle.setAttribute(
-        "visibility",
-        point[direction] == null ? "hidden" : "visible",
-      );
+      circle.setAttribute("visibility","visible");
       circle.setAttribute("cx", "0");
       circle.setAttribute("cy", "0");
-      circle.setAttribute("transform",`translate(0 ${frame[direction+"Y"]})`);
+      circle.setAttribute("transform",`translate(0 ${this.y(-1024*value)})`);
     }
     tip.style.left = "0px";tip.style.top = "0px";
     const tooltipX=Math.max(this.left,Math.min(frame.tooltipX,this.right-tip.offsetWidth));

@@ -80,10 +80,16 @@ internal static class SampleCurve
 
     internal static double ValueAt(IReadOnlyList<Point> points, IReadOnlyList<EChartsCurve.Segment> segments, double x)
     {
-        if (segments.Count == 0) return points[0].Y;
+        const double epsilon = 1e-7; // seconds, one timestamp tick
         var lo = 0; var hi = segments.Count;
-        while (lo < hi) { var mid = (lo + hi) >> 1; if (segments[mid].End.X < x) lo = mid + 1; else hi = mid; }
-        if (lo == segments.Count) return segments[^1].End.Y;
+        while (lo < hi) { var mid = (lo + hi) >> 1; if (segments[mid].End.X < x - epsilon) lo = mid + 1; else hi = mid; }
+        if (lo == segments.Count || segments[lo].Start.X > x + epsilon)
+        {
+            // An isolated reading has a dot but no segment. Never bridge a gap.
+            foreach (var point in points)
+                if (Math.Abs(point.X - x) <= epsilon) return point.Y;
+            return double.NaN;
+        }
         var segment = segments[lo];
         return SegmentValue(segment, x);
     }

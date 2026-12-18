@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TrafficChart, ChartValueMotion, ChartTimeline, ChartSamplingClock } from "../src/LanPod.App/Web/chart.js";
+import { TrafficChart, ChartHoverMotion, trafficCurveValue, ChartValueMotion, ChartTimeline, ChartSamplingClock } from "../src/LanPod.App/Web/chart.js";
 
 // Exercise the production frame update and SVG transform with a controlled clock.
 function fixture(t, duration, highPeak = [510, 540]) {
@@ -38,6 +38,38 @@ function fixture(t, duration, highPeak = [510, 540]) {
   draw(10);
   return { chart, samples, draw, advance:ms=>{tick+=ms;} };
 }
+
+test("hover follows both SVG curves through a peak and keeps the measured tooltip",t=>{
+  const {chart,advance}=fixture(t,220,[120,120]);
+  const node=()=>({style:{},setAttribute(k,v){this[k]=v;}});
+  const tip=Object.assign(node(),{offsetWidth:110,offsetHeight:75});
+  const dots={".upload-point":node(),".download-point":node()};
+  const group=Object.assign(node(),{querySelectorAll:()=>Object.values(dots),querySelector:k=>dots[k]??node()});
+  chart.el.querySelector=k=>k==="output"?tip:group;
+  chart.hoverMotion=new ChartHoverMotion();
+  const render=()=>{
+    TrafficChart.prototype.drawCursor.call(chart);
+    const x=Number(group.transform.match(/translate\(([^ ]+)/)[1]);
+    const seconds=(chart.start-chart.sampleOrigin+(x-chart.left)*(chart.end-chart.start)/(chart.right-chart.left))/1000;
+    for(const dir of ["upload","download"]){
+      const {points,segments}=chart.seriesNodes[dir].curve;
+      const expected=chart.y(-1024*trafficCurveValue(points,segments,seconds));
+      const dot=dots["."+dir+"-point"];
+      assert.equal(dot.visibility,"visible");
+      const y=Number(dot.transform.match(/translate\(0 ([^)]+)/)[1]);
+      assert.ok(Math.abs(y-expected)<1e-6);
+    }
+    return x;
+  };
+  chart.cursor=chart.samples[540].time;
+  const peak=render();
+  assert.match(tip.innerHTML,/977/);
+  chart.cursor=chart.samples[542].time;
+  render();advance(50);
+  const moving=render();
+  advance(160);
+  assert.ok(peak<moving&&moving<render());
+});
 
 function settled(chart) {
   assert.ok(Math.abs((chart.end - chart.start) / 60000 - chart.range) < 1e-9,

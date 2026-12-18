@@ -102,6 +102,13 @@ internal sealed class TrafficSeriesDrawing
         return SampleCurve.VisibleBounds(_points, _currentSegments, start, end);
     }
 
+    internal double MarkerY(double screenX)
+    {
+        var matrix = _transform.Matrix;
+        var seconds = (screenX - matrix.OffsetX) / matrix.M11;
+        return SampleCurve.ValueAt(_points, _currentSegments, seconds) * matrix.M22 + matrix.OffsetY;
+    }
+
     internal void Draw(DrawingContext dc, Brush brush, double top, double bottom)
     {
         UpdateDrawing(brush, top, bottom);

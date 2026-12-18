@@ -21,7 +21,7 @@ internal static class TrafficHoverRegression
                 app = TestAppFactory.Create(); app.InitializeComponent(); app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 var now = DateTimeOffset.Now; now = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond));
                 var chart = new TrafficChart { SampleIntervalSeconds = 5,
-                    Samples = Enumerable.Range(0, 125).Select(i => new TrafficSample(now.AddSeconds(i * 5 - 620), i * 17, i * 31)).ToArray() };
+                    Samples = Enumerable.Range(0, 125).Select(i => new TrafficSample(now.AddSeconds(i * 5 - 620), i == 118 ? 48000 : 0, i == 118 ? 128000 : 0)).ToArray() };
                 window = new Window { Content = chart, Width = 800, Height = 320, Left = -10000, Top = -10000,
                     WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false, ShowInTaskbar = false };
                 window.Show(); window.UpdateLayout(); Pump(100);
@@ -43,14 +43,24 @@ internal static class TrafficHoverRegression
                     chart.UpdateHover(new Point(x + (chart.ActualWidth - 76) / (range * 60), 73));
                     Require((DateTimeOffset?)typeof(TrafficChart).GetField("_hoveredTimestamp", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(chart) == now.AddSeconds(-30),
                         "Hovering one second beside a five-second sample did not select its actual value.");
-                    if (range == 1) { Pump(30); Capture(chart); }
+                    Pump(30);
+                    var overlay = (DrawingGroup)typeof(TrafficChart).GetField("_hoverDrawing", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(chart)!;
+                    var dots = overlay.Children.OfType<GeometryDrawing>().Select(g => g.Geometry)
+                        .OfType<EllipseGeometry>().Where(e => e.RadiusX == 3.5).ToArray();
+                    Require(dots.Length == 2, "Missing trend markers.");
+                    foreach (var (dot, rate) in dots.Zip(new[] { 48000, 128000 }))
+                    {
+                        var expected = matrix.Transform(new Point(590, -.8539189639455065 * rate / 1024));
+                        Require((dot.Center - expected).Length < .1, "Marker detached from smoothed peak.");
+                    }
+                    if (range == 1) Capture(chart);
                     VerifyRenderedMotion(chart, now, range);
                     chart.UpdateHover(new Point(x, 12));
                     Require(typeof(TrafficChart).GetField("_hoveredTimestamp", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(chart) is null,
                         "Leaving the plot did not clear the hovered sample.");
                 }
                 var origin = DateTimeOffset.UnixEpoch;
-                var sparse = new[] { new TrafficSample(origin.AddSeconds(1), 0, 100) { HasUploadSample = false }, new TrafficSample(origin.AddSeconds(6), 0, 300), new TrafficSample(origin.AddSeconds(30), 0, 900) };
+                var sparse = new[] { new TrafficSample(origin.AddSeconds(1), 0, 100) { HasUploadSample = false }, new TrafficSample(origin.AddSeconds(6), 0, 300), new TrafficSample(origin.AddSeconds(30), 0, 900) { StartsNewSegment = true } };
                 Require(TrafficChart.FindHoverSample(sparse, origin.AddSeconds(2.1), origin, origin.AddSeconds(35), 5) == 0,
                     "Normal sampling columns did not select the nearest real sample.");
                 Require(TrafficChart.FindHoverSample(sparse, origin.AddSeconds(5.4), origin, origin.AddSeconds(5.5), 5) is null,
@@ -63,6 +73,9 @@ internal static class TrafficHoverRegression
                     "The last measurement must remain selectable without a phantom tail.");
                 Require(sparse[0].HasUploadSample == false && sparse[1].UploadBytesPerSecond == 0,
                     "Hover changed missing directions or real zeros.");
+                var isolated = new TrafficSeriesDrawing(false, new MatrixTransform());
+                isolated.SetSamples(sparse, origin);
+                Require(double.IsNaN(isolated.MarkerY(18)), "A marker crossed the empty gap.");
                 Console.WriteLine("Traffic hover PASS: vertical hit columns, synchronized 160ms motion, intermediate/final frames, interruptions, scrolling, disabled motion, hidden peaks, missing directions and real zeros.");
             }
             catch (Exception error) { failure = error; }
