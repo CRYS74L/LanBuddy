@@ -351,6 +351,31 @@ export class ChartValueMotion {
   }
 }
 
+// Interpolate the square root of pixels per unit. Use the same fraction
+// for both bounds, even if the baseline moves while the peak scrolls out.
+class ChartScaleMotion {
+  constructor(from,to=from,started=0){this.from=from;this.to=to;this.started=started;}
+  read(now,duration){
+    const {from,to}=this;
+    if(duration<=0||now>=this.started+duration||from===to)return to;
+    if(now<=this.started)return from;
+    const t=(now-this.started)/duration;
+    const u=t*(1+t-t*t);
+    const k=Math.sqrt((to.max-to.min)/(from.max-from.min));
+    const zoom=k+(1-k)*u;
+    const remaining=k*k*(1-u)*(1+zoom)/((1+k)*zoom*zoom);
+    return {max:to.max+(from.max-to.max)*remaining,min:to.min+(from.min-to.min)*remaining};
+  }
+  retarget(to,now,duration){
+    if(duration<=0)return new ChartScaleMotion(to);
+    if(to.max===this.to.max&&to.min===this.to.min)return this;
+    const current=this.read(now,duration);
+    // Expand immediately for new data. Only unused space contracts.
+    const from={max:Math.max(to.max,current.max),min:Math.min(to.min,current.min)};
+    return new ChartScaleMotion(from,to,now);
+  }
+}
+
 export class ChartHoverMotion {
   constructor(){this.reset();}
   update(key,target,hasUpload,hasDownload,now,duration=160){
@@ -489,8 +514,8 @@ export class TrafficChart {
     const transition=indicator?getComputedStyle(indicator).transitionDuration.split(",")[0]:"0.22s";
     const duration=matchMedia("(prefers-reduced-motion: reduce)").matches?0:parseFloat(transition)*(transition.trim().endsWith("ms")?1:1000);
     const dataDuration=duration>0?TRAFFIC_DATA_UPDATE_MS:0;
-    if(rangeChanged&&this.maxMotion&&this.minMotion)
-      this.rangeScaleFrom={max:this.maxMotion.read(tick,dataDuration),min:this.minMotion.read(tick,dataDuration)};
+    if(rangeChanged&&this.scaleMotion)
+      this.rangeScaleFrom=this.scaleMotion.read(tick,dataDuration);
     this.rangeMotion=this.rangeMotion.retarget(range,tick,duration);
     const presentationRange=this.rangeMotion.read(tick,duration);
     const samplesChanged=this.sourceReference!==samples;
@@ -526,15 +551,14 @@ export class TrafficChart {
       const progress=new ChartValueMotion(0,1,this.rangeMotion.started).read(tick,duration),from=this.rangeScaleFrom;
       const max=progress>=1?this.targetScale.max:Math.max(this.targetScale.max,from.max+(this.targetScale.max-from.max)*progress);
       const min=progress>=1?this.targetScale.min:Math.min(this.targetScale.min,from.min+(this.targetScale.min-from.min)*progress);
-      this.maxMotion=new ChartValueMotion(max);this.minMotion=new ChartValueMotion(min);
+      this.scaleMotion=new ChartScaleMotion({max,min});
       if(progress>=1)this.rangeScaleFrom=null;
     }else{
-      this.maxMotion=!this.maxMotion||this.targetScale.max>this.maxMotion.read(tick,dataDuration)
-        ?new ChartValueMotion(this.targetScale.max):this.maxMotion.retarget(this.targetScale.max,tick,dataDuration);
-      this.minMotion=!this.minMotion||this.targetScale.min<this.minMotion.read(tick,dataDuration)
-        ?new ChartValueMotion(this.targetScale.min):this.minMotion.retarget(this.targetScale.min,tick,dataDuration);
+      this.scaleMotion=this.scaleMotion?.retarget(this.targetScale,tick,dataDuration)
+        ??new ChartScaleMotion(this.targetScale);
     }
-    this.max=this.maxMotion.read(tick,dataDuration);this.min=this.minMotion.read(tick,dataDuration);
+    const scale=this.scaleMotion.read(tick,dataDuration);
+    this.max=scale.max;this.min=scale.min;
     const sx=(this.right-this.left)/(presentationRange*60),sy=(this.bottom-this.top)*1024/Math.max(1,this.max-this.min);
     const tx=this.right-(frameNow-this.sampleOrigin)/1000*sx,ty=this.bottom+this.min/1024*sy;
     this.x=t=>this.left+(t-this.start)/(this.end-this.start)*(this.right-this.left);
@@ -580,7 +604,7 @@ export class TrafficChart {
     this.clear();
     this.presentationClock.reset();
     this.samplingClock.reset();
-    this.max=this.min=this.maxMotion=this.minMotion=null;
+    this.max=this.min=this.scaleMotion=null;
     this.rangeScaleFrom=null;
     this.rangeMotion=new ChartValueMotion(this.range);
     this.sourceReference=null;this.seriesDirty=true;

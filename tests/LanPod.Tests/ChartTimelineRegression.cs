@@ -70,12 +70,12 @@ internal static class ChartTimelineRegression
                 Pump(240);
                 var chart = Descendants<TrafficChart>(window).Single();
                 var displayed = (IReadOnlyList<TrafficSample>)typeof(TrafficChart).GetField("_renderSamples", Private)!.GetValue(chart)!;
-                var top = (ChartValueMotion?)typeof(TrafficChart).GetField("_scaleTopMotion", Private)!.GetValue(chart);
+                var top = (TrafficChart.ChartScaleMotion?)typeof(TrafficChart).GetField("_scaleMotion", Private)!.GetValue(chart);
                 Check(window.SelectedDevice == secondView && displayed.Count > 0 && displayed[^1].Timestamp == now,
                     "The entrance animation starts with the selected device's fresh history");
                 Check((bool)typeof(MainWindow).GetField("_deviceDetailAnimationCacheActive", Private)!.GetValue(window)!,
                     "The selected-device checks run before its entrance animation completes");
-                Check(top?.From is > 200000 and < 240000 && top?.To is > 200000 and < 240000,
+                Check(top?.From.TopValue is > 200000 and < 240000 && top?.To.TopValue is > 200000 and < 240000,
                     "The new device's visible peak sets its Y axis during entrance; including its confirmed peak");
                 Capture(window, "device-entry");
                 Pump(650);
@@ -87,12 +87,12 @@ internal static class ChartTimelineRegression
                 var peakAt = DateTimeOffset.Now.AddSeconds(-15);
                 chart.Samples = [new(peakAt.AddSeconds(-30), 100, 100), new(peakAt.AddSeconds(-4), 100, 100), new(peakAt, 100, 900000), new(peakAt.AddSeconds(5), 100, 100), new(peakAt.AddSeconds(10), 100, 100), new(peakAt.AddSeconds(15), 100, 100)];
                 Pump(80);
-                top = (ChartValueMotion?)typeof(TrafficChart).GetField("_scaleTopMotion", Private)!.GetValue(chart);
-                Check(top?.To is > 900000 and < 1000000, "The first frame includes the confirmed peak");
+                top = (TrafficChart.ChartScaleMotion?)typeof(TrafficChart).GetField("_scaleMotion", Private)!.GetValue(chart);
+                Check(top?.To.TopValue is > 900000 and < 1000000, "The first frame includes the confirmed peak");
                 Capture(chart, "peak-arrival");
                 Pump(100);
-                top = (ChartValueMotion?)typeof(TrafficChart).GetField("_scaleTopMotion", Private)!.GetValue(chart);
-                Check(top?.To is > 900000 and < 1000000, "The peak remains visible during the refresh transition");
+                top = (TrafficChart.ChartScaleMotion?)typeof(TrafficChart).GetField("_scaleMotion", Private)!.GetValue(chart);
+                Check(top?.To.TopValue is > 900000 and < 1000000, "The peak remains visible during the refresh transition");
                 Capture(chart, "peak-entering");
                 var transform = (MatrixTransform)typeof(TrafficChart).GetField("_plotTransform", Private)!.GetValue(chart)!;
                 var origin = (DateTimeOffset)typeof(TrafficChart).GetField("_sampleOrigin", Private)!.GetValue(chart)!;

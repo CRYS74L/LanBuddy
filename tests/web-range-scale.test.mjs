@@ -127,6 +127,32 @@ test("a peak leaving in the last frames cannot extend vertical scaling past the 
   assert.ok(chart.max < 60000, "The expired peak is still controlling the vertical scale.");
 });
 
+test("small waves enlarge gradually as a much taller peak scrolls off the left edge",t=>{
+  const {chart,advance}=fixture(t,220);
+  const origin=Date.parse("2026-01-01T01:00:00Z");
+  for(const range of [1,5,10]){
+    chart.reset();
+    chart.range=range;chart.rangeMotion=new ChartValueMotion(range);
+    const last=range*12+8;
+    let input,first,finish,previous=0;
+    for(let j=0;j<=960;j++){
+      if(j%300===0)input=Array.from({length:last+1+j/300},(_,i)=>({
+        at:new Date(origin+5000*(i-last)).toISOString(),intervalSeconds:5,
+        upload:0,download:i===7?10000000:i>8&&i%2===0?100:0
+      }));
+      chart.update(input,new Date(origin+j*1000/60).toISOString(),range,5);
+      const height=110/(chart.max-chart.min);
+      if(height>=.1&&first==null)first=j;
+      if(height>=.9&&finish==null)finish=j;
+      assert.ok(chart.max>=chart.targetScale.max&&chart.min<=chart.targetScale.min);
+      assert.ok(height-previous<.02,"Small peak jumped by more than 2% in a frame");
+      previous=height;advance(1000/60);
+    }
+    assert.ok(finish-first>=60,"Most of the magnification took less than a second");
+    settled(chart);
+  }
+});
+
 test("rolling right edge reveals only immutable geometry, and stops at a real interruption", t => {
   const {chart,samples,advance}=fixture(t,220);
   const now=Date.parse(samples.at(-1).at);

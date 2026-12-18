@@ -116,8 +116,7 @@ public sealed class TrafficChart : FrameworkElement
     private readonly ChartTimeline _presentationClock = new();
     private readonly ChartSamplingClock _samplingClock = new();
     private ChartValueMotion _rangeMotion = new(1, 1, 0);
-    private ChartValueMotion? _scaleTopMotion;
-    private ChartValueMotion? _scaleBottomMotion;
+    private ChartScaleMotion? _scaleMotion;
     private TrafficScale? _rangeScaleFrom;
     private double _presentationRangeMinutes = 1;
     private readonly DrawingGroup _frameDrawing = new();
@@ -208,8 +207,7 @@ public sealed class TrafficChart : FrameworkElement
         var chart = (TrafficChart)dependencyObject;
         var range = NormalizeRange((int)args.NewValue);
         var now = MotionTime;
-        chart._rangeScaleFrom = chart._scaleTopMotion is { } top && chart._scaleBottomMotion is { } bottom
-            ? new(top.Read(now, chart.DataMotionDurationSeconds), bottom.Read(now, chart.DataMotionDurationSeconds)) : null;
+        chart._rangeScaleFrom = chart._scaleMotion?.Read(now, chart.DataMotionDurationSeconds);
         chart._rangeMotion = chart._rangeMotion.Retarget(range, now, chart.MotionDurationSeconds);
         chart._hoveredIndex = -1;
         chart._hoveredTimestamp = null;
@@ -230,8 +228,7 @@ public sealed class TrafficChart : FrameworkElement
         chart._presentationClock.Reset();
         chart._samplingClock.Reset();
         chart._sourceChanged = true;
-        chart._scaleTopMotion = null;
-        chart._scaleBottomMotion = null;
+        chart._scaleMotion = null;
         chart._rangeScaleFrom = null;
         var range = NormalizeRange(chart.RangeMinutes);
         chart._rangeMotion = new(range, range, 0);
@@ -363,24 +360,16 @@ public sealed class TrafficChart : FrameworkElement
                 fromScale.TopValue + (targetScale.TopValue - fromScale.TopValue) * progress);
             var rangeBottom = progress >= 1 ? targetScale.BottomValue : Math.Min(targetScale.BottomValue,
                 fromScale.BottomValue + (targetScale.BottomValue - fromScale.BottomValue) * progress);
-            _scaleTopMotion = new(rangeTop, rangeTop, frameTime);
-            _scaleBottomMotion = new(rangeBottom, rangeBottom, frameTime);
+            var rangeScale = new TrafficScale(rangeTop, rangeBottom);
+            _scaleMotion = new(rangeScale, rangeScale, frameTime);
             if (progress >= 1) _rangeScaleFrom = null;
         }
         else
         {
-            // Expand with the currently visible rise, never with an off-screen peak.
-            _scaleTopMotion = _scaleTopMotion is not { } oldTop ||
-                targetScale.TopValue > oldTop.Read(frameTime, dataDuration)
-                    ? new(targetScale.TopValue, targetScale.TopValue, frameTime)
-                    : oldTop.Retarget(targetScale.TopValue, frameTime, dataDuration);
-            _scaleBottomMotion = _scaleBottomMotion is not { } oldBottom ||
-                targetScale.BottomValue < oldBottom.Read(frameTime, dataDuration)
-                    ? new(targetScale.BottomValue, targetScale.BottomValue, frameTime)
-                    : oldBottom.Retarget(targetScale.BottomValue, frameTime, dataDuration);
+            _scaleMotion = _scaleMotion?.Retarget(targetScale, frameTime, dataDuration)
+                ?? new ChartScaleMotion(targetScale, targetScale, frameTime);
         }
-        var scale = new TrafficScale(_scaleTopMotion.Value.Read(frameTime, dataDuration),
-            _scaleBottomMotion.Value.Read(frameTime, dataDuration));
+        var scale = _scaleMotion.Value.Read(frameTime, dataDuration);
         var scaleY = (bottom - top) * 1024 / Math.Max(1, scale.TopValue - scale.BottomValue);
         _plotTransform.Matrix = new Matrix(scaleX, 0, 0, scaleY,
             right - (now - _sampleOrigin).TotalSeconds * scaleX,
@@ -1023,5 +1012,40 @@ public sealed class TrafficChart : FrameworkElement
         return brush;
     }
 
-    private readonly record struct TrafficScale(double TopValue, double BottomValue);
+    internal readonly record struct TrafficScale(double TopValue, double BottomValue)
+    {
+        internal double Span => TopValue - BottomValue;
+    }
+
+    internal readonly record struct ChartScaleMotion(TrafficScale From, TrafficScale To, double Started)
+    {
+        internal TrafficScale Read(double now, double duration)
+        {
+            if (duration <= 0 || now >= Started + duration || From == To) return To;
+            if (now <= Started) return From;
+            // Interpolate the square root of pixels per unit, then convert
+            // back to a single fraction for both bounds. A nonzero initial
+            // slope keeps moving targets responsive and the end settles flat.
+            var t = (now - Started) / duration;
+            var u = t * (1 + t - t * t);
+            var k = Math.Sqrt(To.Span / From.Span);
+            var zoom = k + (1 - k) * u;
+            // (To.Span / zoom² - To.Span) / (From.Span - To.Span),
+            // factored to avoid cancellation when the spans are nearly equal.
+            var remaining = k * k * (1 - u) * (1 + zoom) / ((1 + k) * zoom * zoom);
+            return new(To.TopValue + (From.TopValue - To.TopValue) * remaining,
+                To.BottomValue + (From.BottomValue - To.BottomValue) * remaining);
+        }
+
+        internal ChartScaleMotion Retarget(TrafficScale target, double now, double duration)
+        {
+            if (duration <= 0) return new(target, target, now);
+            if (target == To) return this;
+            var current = Read(now, duration);
+            // Expand immediately for new data. Only unused space contracts.
+            var from = new TrafficScale(Math.Max(target.TopValue, current.TopValue),
+                Math.Min(target.BottomValue, current.BottomValue));
+            return new(from, target, now);
+        }
+    }
 }

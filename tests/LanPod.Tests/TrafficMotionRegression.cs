@@ -24,6 +24,7 @@ internal static class TrafficMotionRegression
             MainWindow? window = null;
             try
             {
+                VerifyScaleContraction();
                 foreach (var duration in new[] { .22, .48 })
                 {
                     var motion = new ChartValueMotion(1, 10, 100);
@@ -180,6 +181,35 @@ internal static class TrafficMotionRegression
     private static double PresentationRange(TrafficChart chart) =>
         (double)typeof(TrafficChart).GetField("_presentationRangeMinutes", PrivateInstance)!.GetValue(chart)!;
 
+    private static void VerifyScaleContraction()
+    {
+        const double duration = TrafficChart.DataUpdateDurationSeconds;
+        foreach (var baseline in new[] { 0d, 8000d })
+        foreach (var ratio in new[] { 10, 1000, 100000 })
+        {
+            var from = new TrafficChart.TrafficScale(baseline + 100 * ratio, 0);
+            var to = new TrafficChart.TrafficScale(baseline + 100, baseline);
+            var motion = new TrafficChart.ChartScaleMotion(from, to, 0);
+            var previous = to.Span / from.Span;
+            for (var frame = 1; frame <= 108; frame++)
+            {
+                var now = frame / 60d;
+                motion = motion.Retarget(to, now, duration);
+                var visible = motion.Read(now, duration);
+                var height = to.Span / visible.Span;
+                Require(visible.TopValue >= to.TopValue && visible.BottomValue <= to.BottomValue,
+                    "The chart clipped a visible peak or valley.");
+                Require(height >= previous && height - previous < .02,
+                    "Small peaks jumped during scale contraction.");
+                previous = height;
+            }
+            Require(motion.Read(duration, duration) == to && motion.Read(0, 0) == to,
+                "Scale failed to settle at the deadline or with motion disabled.");
+            var expanded = motion.Retarget(from, .9, duration);
+            Require(expanded.Read(.9, duration) == from, "A new peak was clipped mid-transition.");
+        }
+    }
+
     private static void CheckDataRefresh(TrafficChart chart)
     {
         if (!SystemParameters.ClientAreaAnimation) return;
@@ -208,12 +238,12 @@ internal static class TrafficMotionRegression
         Pump(100);
         chart.Samples = chart.Samples.Select(s => s with { UploadBytesPerSecond = 10000, DownloadBytesPerSecond = 10000 }).ToArray();
         Pump(700);
-        var scale = (ChartValueMotion)typeof(TrafficChart).GetField("_scaleTopMotion", PrivateInstance)!.GetValue(chart)!;
+        var scale = (TrafficChart.ChartScaleMotion)typeof(TrafficChart).GetField("_scaleMotion", PrivateInstance)!.GetValue(chart)!;
         var tick = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
-        Require(scale.Read(tick, TrafficChart.DataUpdateDurationSeconds) > scale.To,
+        Require(scale.Read(tick, TrafficChart.DataUpdateDurationSeconds).TopValue > scale.To.TopValue,
             "Y-axis contraction finished before the longer curve transition.");
         Pump(1200);
-        scale = (ChartValueMotion)typeof(TrafficChart).GetField("_scaleTopMotion", PrivateInstance)!.GetValue(chart)!;
+        scale = (TrafficChart.ChartScaleMotion)typeof(TrafficChart).GetField("_scaleMotion", PrivateInstance)!.GetValue(chart)!;
         tick = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
         Require(scale.Read(tick, TrafficChart.DataUpdateDurationSeconds) == scale.To, "Y-axis contraction did not finish at 1800ms.");
         Console.WriteLine("Data refresh PASS: curve stays fixed while Y contraction finishes after 1800ms; selector remains 220ms.");
