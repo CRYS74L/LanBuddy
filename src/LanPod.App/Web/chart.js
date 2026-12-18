@@ -35,14 +35,18 @@ export function trafficViewportScale(samples, range, now) {
 }
 
 export function trafficCurveScale(curves, left, right, factor = 1) {
+  return axisTarget(curves,left,right,factor,false).scale;
+}
+
+function axisTarget(curves,left,right,factor,easeEntry) {
   let minimum=Infinity,maximum=-Infinity;
   for(const curve of curves) {
-    const bounds=trafficCurveBounds(curve.points,curve.segments,left,right);
+    const bounds=trafficCurveBounds(curve.points,curve.segments,left,right,easeEntry);
     if(!bounds)continue;
     minimum=Math.min(minimum,bounds.min*factor,bounds.max*factor);
     maximum=Math.max(maximum,bounds.min*factor,bounds.max*factor);
   }
-  return scaleForBounds(minimum,maximum);
+  return {scale:scaleForBounds(minimum,maximum),flat:minimum===maximum?minimum:null};
 }
 
 function cubic(a,b,c,d,t) { const u=1-t; return u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d; }
@@ -68,13 +72,14 @@ function segmentValue([a,first,second,b],x){
   return cubic(a[1],first[1],second[1],b[1],(lower+upper)/2);
 }
 
-export function trafficCurveBounds(points,segments,left,right) {
+export function trafficCurveBounds(points,segments,left,right,easeEntry=false) {
   if(!points.length||right<points[0][0]||left>points.at(-1)[0])return null;
-  let min=Infinity,max=-Infinity;
+  let min=Infinity,max=-Infinity,edge;
   for(const segment of segments){
     if(segment[3][0]<left||segment[0][0]>right)continue;
     const a=segmentValue(segment,Math.max(left,segment[0][0]));
     const b=segmentValue(segment,Math.min(right,segment[3][0]));
+    if(segment[3][0]>=right)edge=b;
     min=Math.min(min,a,b);max=Math.max(max,a,b);
     // A trend segment can have an interior extremum before the raw
     // peak enters the viewport. Solve the quadratic derivative in (0,1).
@@ -87,7 +92,20 @@ export function trafficCurveBounds(points,segments,left,right) {
     const y=cubic(p[1],q[1],r[1],s[1],t);
     min=Math.min(min,y);max=Math.max(max,y);
   }
-  for(const point of points)if(point[0]>=left&&point[0]<=right){min=Math.min(min,point[1]);max=Math.max(max,point[1]);}
+  for(let i=0;i<points.length;i++){
+    const [x,y]=points[i];
+    if(x<left)continue;
+    if(x>right){
+      // Match the desktop transition from the visible edge to its raw vertex.
+      if(!easeEntry||edge==null||!i||x-right>=.8)break;
+      const lead=Math.min(.8,(x-points[i-1][0])*.2);
+      if(x-right>=lead||!segments.some(s=>s[3][0]===x))break;
+      const t=1-(x-right)/lead,reserve=edge+(y-edge)*t*t*(3-2*t);
+      min=Math.min(min,reserve);max=Math.max(max,reserve);
+      break;
+    }
+    min=Math.min(min,y);max=Math.max(max,y);
+  }
   return Number.isFinite(min)?{min,max}:null;
 }
 
@@ -366,12 +384,13 @@ class ChartScaleMotion {
     const remaining=k*k*(1-u)*(1+zoom)/((1+k)*zoom*zoom);
     return {max:to.max+(from.max-to.max)*remaining,min:to.min+(from.min-to.min)*remaining};
   }
-  retarget(to,now,duration){
+  retarget(to,now,duration,flat){
     if(duration<=0)return new ChartScaleMotion(to);
-    if(to.max===this.to.max&&to.min===this.to.min)return this;
     const current=this.read(now,duration);
-    // Expand immediately for new data. Only unused space contracts.
-    const from={max:Math.max(to.max,current.max),min:Math.min(to.min,current.min)};
+    // On a flat line only the actual reading must fit immediately.
+    const high=flat??to.max,low=flat??to.min;
+    if(to.max===this.to.max&&to.min===this.to.min&&current.max>=high&&current.min<=low)return this;
+    const from={max:Math.max(high,current.max),min:Math.min(low,current.min)};
     return new ChartScaleMotion(from,to,now);
   }
 }
@@ -543,8 +562,9 @@ export class TrafficChart {
       }
       this.seriesDirty=false;
     }
-    this.targetScale=trafficCurveScale(Object.values(this.seriesNodes).map(nodes=>nodes.curve),
-      (this.start-this.sampleOrigin)/1000,(frameNow-this.sampleOrigin)/1000,-1024);
+    const {scale:target,flat}=axisTarget(Object.values(this.seriesNodes).map(nodes=>nodes.curve),
+      (this.start-this.sampleOrigin)/1000,(frameNow-this.sampleOrigin)/1000,-1024,true);
+    this.targetScale=target;
     if(this.rangeScaleFrom){
       // Finish viewport-driven scaling on the indicator's clock, including bounds
       // that change as an old peak leaves the animated viewport.
@@ -554,7 +574,7 @@ export class TrafficChart {
       this.scaleMotion=new ChartScaleMotion({max,min});
       if(progress>=1)this.rangeScaleFrom=null;
     }else{
-      this.scaleMotion=this.scaleMotion?.retarget(this.targetScale,tick,dataDuration)
+      this.scaleMotion=this.scaleMotion?.retarget(this.targetScale,tick,dataDuration,flat)
         ??new ChartScaleMotion(this.targetScale);
     }
     const scale=this.scaleMotion.read(tick,dataDuration);

@@ -50,15 +50,17 @@ internal static class SampleCurve
     internal readonly record struct Bounds(double Minimum, double Maximum);
 
     internal static Bounds? VisibleBounds(IReadOnlyList<Point> points, IReadOnlyList<EChartsCurve.Segment> segments,
-        double left, double right)
+        double left, double right, bool easeEntry = false)
     {
         if (points.Count == 0 || right < points[0].X || left > points[^1].X) return null;
         var min = double.PositiveInfinity; var max = double.NegativeInfinity;
+        double? edge = null;
         foreach (var segment in segments)
         {
             if (segment.End.X < left || segment.Start.X > right) continue;
             var a = SegmentValue(segment, Math.Max(left, segment.Start.X));
             var b = SegmentValue(segment, Math.Min(right, segment.End.X));
+            if (segment.End.X >= right) edge = b;
             min = Math.Min(min, Math.Min(a, b)); max = Math.Max(max, Math.Max(a, b));
             // An asymmetric turn can reach its extremum before the raw peak
             // enters the viewport. Solve for a zero of the cubic derivative.
@@ -72,10 +74,32 @@ internal static class SampleCurve
             var y = Cubic(segment.Start.Y, segment.First.Y, segment.Second.Y, segment.End.Y, t);
             min = Math.Min(min, y); max = Math.Max(max, y);
         }
-        foreach (var point in points)
-            if (point.X >= left && point.X <= right)
-            { min = Math.Min(min, point.Y); max = Math.Max(max, point.Y); }
+        for (var i = 0; i < points.Count; i++)
+        {
+            var point = points[i];
+            if (point.X < left) continue;
+            if (point.X > right)
+            {
+                // Only reserve the difference between the visible trend and its
+                // next measured vertex, on a continuous, already visible slope.
+                if (!easeEntry || edge is not { } y || i == 0 || point.X - right >= .8) break;
+                var lead = Math.Min(.8, (point.X - points[i - 1].X) * .2);
+                if (point.X - right >= lead || !EndsAt(segments, point.X)) break;
+                var t = 1 - (point.X - right) / lead;
+                var reserve = y + (point.Y - y) * t * t * (3 - 2 * t);
+                min = Math.Min(min, reserve); max = Math.Max(max, reserve);
+                break;
+            }
+            min = Math.Min(min, point.Y); max = Math.Max(max, point.Y);
+        }
         return double.IsFinite(min) ? new(min, max) : null;
+    }
+
+    private static bool EndsAt(IReadOnlyList<EChartsCurve.Segment> segments, double x)
+    {
+        for (var i = segments.Count - 1; i >= 0 && segments[i].End.X >= x; i--)
+            if (segments[i].End.X == x) return true;
+        return false;
     }
 
     internal static double ValueAt(IReadOnlyList<Point> points, IReadOnlyList<EChartsCurve.Segment> segments, double x)

@@ -153,6 +153,33 @@ test("small waves enlarge gradually as a much taller peak scrolls off the left e
   }
 });
 
+test("vertical scale stays continuous when a measured peak enters or the final tail expires",t=>{
+  const {chart,advance}=fixture(t,220);
+  const now=Date.parse("2026-01-01T01:00:00Z");
+  for(const kind of ["incoming","idle","plateau"]){
+    chart.reset();
+    chart.range=1;chart.rangeMotion=new ChartValueMotion(1);
+    const data=Array.from({length:26},(_,i)=>({
+      at:new Date(now-(kind==="incoming"?2800:1300)+(i-25)*5000).toISOString(),
+      intervalSeconds:5, upload:kind==="plateau"?10000:0,
+      download:kind==="incoming"?(i===24?100000:5000):
+        kind==="idle"?(i===10?128:0):(i===10?100000:10000)
+    }));
+    let previous;
+    for(let ms=0;ms<=3200;ms+=10){
+      chart.update(data,new Date(now+ms).toISOString(),1,5);
+      const span=chart.max-chart.min;
+      if(previous)assert.ok(Math.abs(Math.log(span/previous))<.08,
+        `${kind} scale jumped at ${ms}ms: ${previous} to ${span}`);
+      if(kind==="incoming"&&ms>=1200)assert.ok(chart.max>=100000);
+      if(kind==="plateau")assert.ok(chart.min<=10000&&chart.max>=10000);
+      previous=span;
+      advance(10);
+    }
+    settled(chart);
+  }
+});
+
 test("rolling right edge reveals only immutable geometry, and stops at a real interruption", t => {
   const {chart,samples,advance}=fixture(t,220);
   const now=Date.parse(samples.at(-1).at);

@@ -349,7 +349,7 @@ public sealed class TrafficChart : FrameworkElement
         var visibleStart = now.AddSeconds(-_presentationRangeMinutes * 60);
         var scaleX = (right - left) / (_presentationRangeMinutes * 60);
         _targetScale = CalculateVisibleScale((visibleStart - _sampleOrigin).TotalSeconds,
-            (now - _sampleOrigin).TotalSeconds);
+            (now - _sampleOrigin).TotalSeconds, out var flatValue);
         var targetScale = _targetScale;
         if (_rangeScaleFrom is { } fromScale)
         {
@@ -366,7 +366,7 @@ public sealed class TrafficChart : FrameworkElement
         }
         else
         {
-            _scaleMotion = _scaleMotion?.Retarget(targetScale, frameTime, dataDuration)
+            _scaleMotion = _scaleMotion?.Retarget(targetScale, frameTime, dataDuration, flatValue)
                 ?? new ChartScaleMotion(targetScale, targetScale, frameTime);
         }
         var scale = _scaleMotion.Value.Read(frameTime, dataDuration);
@@ -405,6 +405,14 @@ public sealed class TrafficChart : FrameworkElement
             DrawTimeAxis(dc, left, right, bottom, visibleStart, now, rangeMinutes);
         }
         _curveTranslation.X = _plotTransform.Matrix.OffsetX;
+        // Clip before WPF rasterizes the moving layer. An expired peak or
+        // the fill baseline can be tens of thousands of pixels offscreen.
+        // Leave horizontal overscan so scrolling still reuses the bitmap.
+        var localLeft = left - _curveTranslation.X;
+        if (_seriesDrawing.ClipGeometry is not RectangleGeometry cached ||
+            cached.Rect.Height != height || localLeft < cached.Rect.Left + 4 ||
+            localLeft + width > cached.Rect.Right - 4)
+            _seriesDrawing.ClipGeometry = new RectangleGeometry(new Rect(localLeft - width, 0, width * 3, height));
         // Keep the original download/upload drawing order at intersections.
         _downloadSeries.UpdateDrawing(DownloadBrush, top, bottom);
         _uploadSeries.UpdateDrawing(UploadBrush, top, bottom);
@@ -826,7 +834,7 @@ public sealed class TrafficChart : FrameworkElement
         return bottom - normalized * (bottom - top);
     }
 
-    private TrafficScale CalculateVisibleScale(double start, double end)
+    private TrafficScale CalculateVisibleScale(double start, double end, out double? flatValue)
     {
         var minimum = double.PositiveInfinity; var maximum = double.NegativeInfinity;
         foreach (var series in new[] { _downloadSeries, _uploadSeries })
@@ -835,6 +843,7 @@ public sealed class TrafficChart : FrameworkElement
             minimum = Math.Min(minimum, -bounds.Maximum * 1024);
             maximum = Math.Max(maximum, -bounds.Minimum * 1024);
         }
+        flatValue = minimum == maximum ? minimum : null;
         return double.IsPositiveInfinity(minimum) ? new(1024, 0) : ScaleForBounds(minimum, maximum);
     }
 
@@ -1037,14 +1046,17 @@ public sealed class TrafficChart : FrameworkElement
                 To.BottomValue + (From.BottomValue - To.BottomValue) * remaining);
         }
 
-        internal ChartScaleMotion Retarget(TrafficScale target, double now, double duration)
+        internal ChartScaleMotion Retarget(TrafficScale target, double now, double duration, double? flatValue = null)
         {
             if (duration <= 0) return new(target, target, now);
-            if (target == To) return this;
             var current = Read(now, duration);
-            // Expand immediately for new data. Only unused space contracts.
-            var from = new TrafficScale(Math.Max(target.TopValue, current.TopValue),
-                Math.Min(target.BottomValue, current.BottomValue));
+            // A constant series needs to fit only the reading. The rest of
+            // its default axis is padding and can expand gradually.
+            var high = flatValue ?? target.TopValue;
+            var low = flatValue ?? target.BottomValue;
+            if (target == To && current.TopValue >= high && current.BottomValue <= low) return this;
+            var from = new TrafficScale(Math.Max(high, current.TopValue),
+                Math.Min(low, current.BottomValue));
             return new(from, target, now);
         }
     }

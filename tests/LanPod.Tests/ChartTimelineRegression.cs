@@ -35,6 +35,21 @@ internal static class ChartTimelineRegression
         Check(Math.Abs(entering.Maximum - 182032.463298) < .001, "The visible rise is measured at the exact right clipping boundary");
         Check(SampleCurve.VisibleBounds(curve, segments, -50, 10)?.Maximum == 1000000, "The full peak contributes when it enters the viewport");
 
+        var beforePeak = SampleCurve.VisibleBounds(curve, segments, -50, 9.999, easeEntry: true)!.Value;
+        Check(beforePeak.Maximum is > 999990 and <= 1000000, "Incoming raw peak does not cause a one-frame scale change");
+        var split = SampleCurve.Build(curve[..2]).Concat(SampleCurve.Build(curve[2..])).ToArray();
+        Check(SampleCurve.VisibleBounds(curve, split, -50, 9.999, easeEntry: true)?.Maximum == 100,
+            "An interrupted series must not reserve a future peak");
+        foreach (var flat in new[] { 0d, 10000d })
+        {
+            var narrow = new TrafficChart.TrafficScale(flat + 20.48, flat);
+            var target = new TrafficChart.TrafficScale(flat == 0 ? 1024 : 12000, 0);
+            var transition = new TrafficChart.ChartScaleMotion(narrow, narrow, 0).Retarget(target, 1, 1.8, flat);
+            Check(transition.Read(1, 1.8) == narrow && transition.Read(1.9, 1.8).Span > narrow.Span &&
+                transition.Read(1.9, 1.8).Span < target.Span && transition.Read(2.9, 1.8) == target,
+                "Returning to the default scale after a flat tail is continuous");
+        }
+
         Exception? error = null;
         var thread = new Thread(() =>
         {
@@ -180,6 +195,8 @@ internal static class ChartTimelineRegression
                         expired ? "Fully expired peak restores the idle scale" : "Visible tail retains three distinct KB labels");
                     Check(Math.Abs(transform.Matrix.M22 * expected / 1024 - (chart.ActualHeight - 55)) < .001,
                         "The curve uses the same vertical domain as the labels");
+                    var layer = (DrawingGroup)typeof(TrafficChart).GetField("_seriesDrawing", Private)!.GetValue(chart)!;
+                    Check(layer.Bounds.Height <= chart.ActualHeight + .01, "Expired peaks stay outside the cached bitmap");
                     Capture(chart, chart.DeviceKey);
                 }
                 chart.AnimationMilliseconds = savedDuration;

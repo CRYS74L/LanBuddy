@@ -99,7 +99,7 @@ internal sealed class TrafficSeriesDrawing
     {
         _visibleStart = start; _visibleEnd = end;
         UpdateVisibleGeometry();
-        return SampleCurve.VisibleBounds(_points, _currentSegments, start, end);
+        return SampleCurve.VisibleBounds(_points, _currentSegments, start, end, easeEntry: true);
     }
 
     internal double MarkerY(double screenX)
