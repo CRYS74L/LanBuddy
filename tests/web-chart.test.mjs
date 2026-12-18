@@ -405,3 +405,16 @@ test("uneven ramps never acquire a second inflection between adjacent readings",
     assert.ok(turns<=1,`False bend in interval ${i}`);
   }
 });
+
+test("a high baseline cannot turn a rounded peak into a sharp corner",()=>{
+  const wave=[0,4,13,5,0,8,0];
+  const draw=base=>chartFunctions.sampleSegments(wave.map((v,i)=>[i*5,base+v]));
+  const original=draw(0),raised=draw(500);
+  raised.forEach((s,i)=>s.forEach(([x,y],j)=>{
+    assert.equal(x,original[i][j][0]);
+    assert.ok(Math.abs(y-500-original[i][j][1])<1e-10);
+  }));
+  // At 5% of a sampling interval the stroke should still hug the peak.
+  const near=chartFunctions.trafficCurveValue([],raised,10.25);
+  assert.ok(near>513-8*.03 && near<513);
+});

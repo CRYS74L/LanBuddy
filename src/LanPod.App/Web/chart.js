@@ -184,27 +184,21 @@ export function prepareTrafficData(samples) {
 }
 // Match SampleCurve.Build in time/rate space, independent of screen size.
 const shoulder=seconds=>Math.min(seconds/3,1.5);
-function roundness(a,b){
-  const sum=Math.abs(a)+Math.abs(b),t=sum?Math.min(1,1.6*Math.abs(b-a)/sum):0;
-  return .3+.7*t*t*(3-2*t);
-}
 export function sampleSegments(points,live=false,times=null) {
   const segments=[];
   let slope=0;
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i],c=points[i+1],h=b[0]-a[0],d=b[1]-a[1];
-    const f=roundness(a[1],b[1]);
     let next=0;
     if(c){
       const right=(c[1]-b[1])/(c[0]-b[0]);
-      if(d*right>0)next=Math.sign(d)*Math.min(Math.abs(d/h)*(1-.5*f),
-        Math.abs(right)*(1-.5*roundness(b[1],c[1])));
+      if(d*right>0)next=Math.sign(d)*.64*Math.min(Math.abs(d/h),Math.abs(right));
     }
     const seconds=times?(times[i]-times[i-1])/1000:h;
-    const w=shoulder(seconds)/seconds,y=w*(1-.375*f),m=1+f*Math.min(.5,.6*w/(1-2*w));
+    const w=shoulder(seconds)/seconds,y=.73*w,m=1+.52*w/(1-2*w);
     function corner(p,sign,tangent){
       const s=d?tangent*h/d:0,cross=(w*m-y)/(m-s);
-      const first=Math.min(.5*w,.94*cross),second=w-.6*(w-cross);
+      const first=.72*cross,second=w-.89*(w-cross);
       const at=(x,v)=>[p[0]+sign*h*x,p[1]+sign*d*v];
       return [p,at(first,s*first),at(second,y-m*(w-second)),at(w,y)];
     }

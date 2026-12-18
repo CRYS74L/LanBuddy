@@ -150,6 +150,15 @@ internal static class ChartTimelineRegression
                 chart.Samples = rates.Select((v,i) => new TrafficSample(liveAt.AddSeconds(5*(i-rates.Length+1)),0,v*1024)).ToArray();
                 Pump(300);
                 Capture(chart, "smooth-shoulders");
+                chart.DeviceKey = "raised-baseline";
+                chart.UploadBrush = Brushes.Coral;
+                chart.GridBrush = Brushes.LightGray;
+                var high = new long[] { 42, 44, 43, 48, 54, 43, 49, 51, 45, 49, 39, 50, 51, 50, 47 };
+                var low = new long[] { 32, 30, 29, 31, 36, 31, 29, 33, 34, 36, 31, 31, 33, 31, 29 };
+                chart.Samples = high.Select((v,i) => new TrafficSample(liveAt.AddSeconds(5*(i-high.Length+1)),v*1024,low[i]*1024)).ToArray();
+                Pump(300);
+                Capture(chart, "raised-baseline");
+                chart.GridBrush = Brushes.Transparent;
                 chart.DownloadBrush = Brushes.Lime;
                 chart.DeviceKey = "sampling-interruption";
                 chart.Samples = [new(liveAt.AddSeconds(-40), 0, 1024) { HasUploadSample = false }, new(liveAt.AddSeconds(-30), 0, 1024) { HasUploadSample = false }];

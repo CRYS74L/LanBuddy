@@ -9,13 +9,6 @@ internal static class SampleCurve
     // fits inside the existing two-second polling allowance even on slow routers.
     internal static double Shoulder(double seconds) => Math.Min(seconds / 3, 1.5);
 
-    private static double Roundness(double a, double b)
-    {
-        var sum = Math.Abs(a) + Math.Abs(b);
-        var t = sum == 0 ? 0 : Math.Min(1, 1.6 * Math.Abs(b - a) / sum);
-        return .3 + .7 * t * t * (3 - 2 * t);
-    }
-
     internal static EChartsCurve.Segment[] Build(IReadOnlyList<Point> points, bool live = false)
     {
         if (points.Count < 2) return [];
@@ -25,30 +18,31 @@ internal static class SampleCurve
         {
             var a = points[i - 1]; var b = points[i];
             var h = b.X - a.X; var d = b.Y - a.Y;
-            var f = Roundness(a.Y, b.Y);
             var next = 0d;
             if (i + 1 < points.Count)
             {
                 var c = points[i + 1];
                 var right = (c.Y - b.Y) / (c.X - b.X);
                 if (d * right > 0)
-                    next = Math.CopySign(Math.Min(Math.Abs(d / h) * (1 - .5 * f),
-                        Math.Abs(right) * (1 - .5 * Roundness(b.Y, c.Y))), d);
+                    next = Math.CopySign(.64 * Math.Min(Math.Abs(d / h), Math.Abs(right)), d);
             }
 
             // Work in normalized time and rate. The central cubic joins the
             // shoulders tangentially and has just one change of curvature.
             var w = Shoulder(h) / h;
-            var y = w * (1 - .375 * f);
-            var m = 1 + f * Math.Min(.5, .6 * w / (1 - 2 * w));
+            // Relative to the interval, not the zero line. The shoulder's
+            // mean slope (.73) exceeds the knot slope (at most .64) and
+            // stays below the central tangent for every sampling interval.
+            var y = .73 * w;
+            var m = 1 + .52 * w / (1 - 2 * w);
             EChartsCurve.Segment Corner(Point p, int sign, double tangent)
             {
                 var s = d == 0 ? 0 : tangent * h / d;
                 // Keep the control polygon convex by placing both handles
                 // between their endpoint and the intersection of the tangents.
                 var cross = (w * m - y) / (m - s);
-                var first = Math.Min(.5 * w, .94 * cross);
-                var second = w - .6 * (w - cross);
+                var first = .72 * cross;
+                var second = w - .89 * (w - cross);
                 Point At(double x, double v) => new(p.X + sign * h * x, p.Y + sign * d * v);
                 return new(p, At(first, s * first), At(second, y - m * (w - second)), At(w, y));
             }

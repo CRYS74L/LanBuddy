@@ -22,6 +22,17 @@ internal static class LiveCurveRegression
     private static void Verify()
     {
         VerifySamplingClock();
+        var shape = new[] { 0, 4, 13, 5, 0, 8, 0 };
+        var baseWave = SampleCurve.Build(shape.Select((y, i) => new Point(i * 5, y)).ToArray());
+        var raised = SampleCurve.Build(shape.Select((y, i) => new Point(i * 5, 500 + y)).ToArray());
+        for (var i = 0; i < raised.Length; i++)
+        {
+            var a = baseWave[i]; var b = raised[i];
+            Require(Math.Abs(a.First.Y + 500 - b.First.Y) < 1e-9 &&
+                Math.Abs(a.Second.Y + 500 - b.Second.Y) < 1e-9 &&
+                a.First.X == b.First.X && a.Second.X == b.Second.X,
+                "Raising the baseline sharpened an unchanged turn.");
+        }
         foreach (var values in new[] { new[] {0,1,6,9,6,1,0}, new[] {7,2,8,1,8,2,7}, new[] {8,8,0,8,8} })
         {
             var wave = values.Select((v,i) => new Point(i * .25, v)).ToArray();
