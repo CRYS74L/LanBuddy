@@ -878,15 +878,16 @@ public sealed class TrafficChart : FrameworkElement
         }
 
         var range = maxValue - minValue;
-        if (range <= 0)
-        {
-            return new TrafficScale(maxValue * 1.2d, 0d);
-        }
+        var top = range <= 0 ? maxValue * 1.2 : maxValue + range * .1;
+        var bottom = range <= 0 ? 0 : Math.Max(0, minValue - range * .1);
 
-        const double margin = 0.1d;
-        return new TrafficScale(
-            maxValue + range * margin,
-            Math.Max(0d, minValue - range * margin));
+        // Three ticks need two distinct steps after rounding. Expand the
+        // plotted domain itself so labels, curves and hover share one scale.
+        var unit = Math.Pow(1024, Math.Max(1, Math.Floor(Math.Log2(top) / 10)));
+        var scaled = top / unit;
+        var minSpan = 2 * unit * (scaled >= 100 ? 1 : scaled >= 10 ? .1 : .01);
+        top = Math.Max(top, minSpan);
+        return new TrafficScale(top, Math.Min(bottom, top - minSpan));
     }
 
     // 速率使用二进制单位、最多三位有效数字、最多两位小数，并以 KB 为最低单位。

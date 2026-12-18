@@ -2,6 +2,22 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ChartTimeline, ChartSamplingClock, trafficViewportScale, trafficSeries, trafficCurveValue, sampleSegments, TRAFFIC_DATA_UPDATE_MS, ChartValueMotion } from "../src/LanPod.App/Web/chart.js";
 
+import { rate } from "../src/LanPod.App/Web/ui.js";
+
+test("a tiny Gaussian tail keeps distinct ticks until it leaves the window",()=>{
+  for(const range of [1,5,10])for(const direction of ["upload","download"]){
+    const history=Array.from({length:125},(_,i)=>({time:i*5000,download:0,upload:0}));
+    history[2][direction]=1024;
+    const scale=left=>trafficViewportScale(history,range,left+range*60000);
+    for(let left=10000;left<18500;left+=25){
+      const {min,max}=scale(left);
+      assert.equal(new Set([min,(max+min)/2,max].map(rate)).size,3);
+    }
+    assert.deepEqual(scale(18250),{min:0,max:.02*1024});
+    assert.deepEqual(scale(18500),{min:0,max:1024});
+  }
+});
+
 const samples = [
   { time: 0, download: 100, upload: 100 },
   { time: 5000, download: 100, upload: 100 },

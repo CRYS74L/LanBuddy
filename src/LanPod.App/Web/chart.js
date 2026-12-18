@@ -10,12 +10,20 @@ export function trafficScale(samples) {
     .filter((s) => !s.placeholder && (s.upload != null || s.download != null))
     .flatMap((s) => [s.upload ?? 0, s.download ?? 0]);
   const peak = values.length ? Math.max(...values) : 0;
-  if (!peak) return { min: 0, max: 1024 };
-  const minimum = Math.min(...values),
-    span = peak - minimum;
-  return span <= 0
-    ? { min: 0, max: peak * 1.2 }
-    : { min: Math.max(0, minimum - span * 0.1), max: peak + span * 0.1 };
+  return scaleForBounds(Math.min(...values),peak);
+}
+
+function scaleForBounds(minimum,maximum) {
+  if(!Number.isFinite(minimum)||maximum===0)return {min:0,max:1024};
+  const span=maximum-minimum;
+  const top=span<=0?maximum*1.2:maximum+span*.1;
+  const bottom=span<=0?0:Math.max(0,minimum-span*.1);
+  // Match the two visible tick intervals to the precision of rate().
+  const unit=1024**Math.max(1,Math.floor(Math.log2(top)/10));
+  const scaled=top/unit;
+  const minSpan=2*unit*(scaled >= 100 ? 1 : scaled >= 10 ? .1 : .01);
+  const max=Math.max(top,minSpan);
+  return {min:Math.min(bottom,max-minSpan),max};
 }
 
 export function trafficViewportScale(samples, range, now) {
@@ -34,9 +42,7 @@ export function trafficCurveScale(curves, left, right, factor = 1) {
     minimum=Math.min(minimum,bounds.min*factor,bounds.max*factor);
     maximum=Math.max(maximum,bounds.min*factor,bounds.max*factor);
   }
-  if(!Number.isFinite(minimum)||maximum===0)return {min:0,max:1024};
-  const span=maximum-minimum;
-  return span<=0?{min:0,max:maximum*1.2}:{min:Math.max(0,minimum-span*.1),max:maximum+span*.1};
+  return scaleForBounds(minimum,maximum);
 }
 
 function cubic(a,b,c,d,t) { const u=1-t; return u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d; }

@@ -163,6 +163,27 @@ internal static class ChartTimelineRegression
                 chart.Samples = peaks.Select((v,i) => new TrafficSample(liveAt.AddSeconds(5*(i-peaks.Length+1)),0,v*1024)).ToArray();
                 Pump(300);
                 Capture(chart, "bell");
+                chart.LabelBrush = Brushes.SlateGray;
+                var savedDuration = chart.AnimationMilliseconds;
+                chart.AnimationMilliseconds = 0;
+                foreach (var expired in new[] { false, true })
+                {
+                    chart.DeviceKey = expired ? "expired-tail" : "visible-tail";
+                    var lastTime = DateTimeOffset.Now;
+                    chart.Samples = Enumerable.Range(0, 20).Select(i =>
+                        new TrafficSample(lastTime.AddSeconds(5 * (i - 19)), 0, i == (expired ? 3 : 4) ? 128 : 0)
+                        { IntervalSeconds = 5 }).ToArray();
+                    Pump(100);
+                    var labels = ((string, string, string))typeof(TrafficChart).GetField("_axisKey", Private)!.GetValue(chart)!;
+                    var expected = expired ? 1024d : .02 * 1024;
+                    Check(labels == (TrafficChart.FormatRate(expected), TrafficChart.FormatRate(expected / 2), TrafficChart.FormatRate(0)),
+                        expired ? "Fully expired peak restores the idle scale" : "Visible tail retains three distinct KB labels");
+                    Check(Math.Abs(transform.Matrix.M22 * expected / 1024 - (chart.ActualHeight - 55)) < .001,
+                        "The curve uses the same vertical domain as the labels");
+                    Capture(chart, chart.DeviceKey);
+                }
+                chart.AnimationMilliseconds = savedDuration;
+                chart.LabelBrush = Brushes.Transparent;
                 chart.GridBrush = Brushes.Transparent;
                 chart.DownloadBrush = Brushes.Lime;
                 chart.DeviceKey = "sampling-interruption";
