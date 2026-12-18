@@ -22,18 +22,32 @@ internal static class LiveCurveRegression
     private static void Verify()
     {
         VerifySamplingClock();
-        // Compare the entire flank against an unsplit cubic, including both joins.
+        // The trend rounds the turn across the measurement. Check the
+        // actual derivatives at every join, including the flat approach.
+        static double Curvature(Point a, Point b, Point c)
+        {
+            var dx = b.X - a.X;
+            return 2 * ((c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X) / dx) / (3 * dx * dx);
+        }
         foreach (var period in new[] { .25, 2.5, 5, 10, 20 })
         {
             var peak = new[] { new Point(0, 0), new Point(period, 100), new Point(2 * period, 0) };
-            var shapeParts = SampleCurve.Build(peak);
+            var parts = SampleCurve.Build(peak);
+            for (var j = 1; j < parts.Length; j++)
+            {
+                var a = parts[j-1]; var b = parts[j];
+                var left = Curvature(a.End,a.Second,a.First);
+                var right = Curvature(b.Start,b.First,b.Second);
+                Require(Math.Abs(left-right) < 1e-6, "Curvature jumped at an internal join.");
+            }
             for (var j = 0; j <= 200; j++)
             {
-                var u = j / 200d;
-                var x = period * (1.35 * u * (1 - u) * (1 - 2 * u) + u * u * (3 - 2 * u));
-                Require(Math.Abs(SampleCurve.ValueAt(peak, shapeParts, x) - 100 * u * u * (3 - 2 * u)) < 1e-6,
-                    "A join distorted the bell-shaped peak.");
+                var x = period * j / 200;
+                var value = SampleCurve.ValueAt(peak, parts, x);
+                Require(Math.Abs(value - SampleCurve.ValueAt(peak, parts, 2*period-x)) < 1e-6,
+                    "Rise and fall do not mirror one another.");
             }
+            Require(Math.Abs(SampleCurve.ValueAt(peak, parts, period) - 85.39189639455) < 1e-7, "Wrong peak weight.");
         }
         var shape = new[] { 0, 4, 13, 5, 0, 8, 0 };
         var baseWave = SampleCurve.Build(shape.Select((y, i) => new Point(i * 5, y)).ToArray());
@@ -50,7 +64,7 @@ internal static class LiveCurveRegression
         {
             var wave = values.Select((v,i) => new Point(i * .25, v)).ToArray();
             var parts = SampleCurve.Build(wave);
-            Require(parts.Length == 3*(values.Length - 1), "Subpixel intervals disappeared.");
+            Require(parts.Length == 10*(values.Length - 1), "Subpixel intervals disappeared.");
             for (var j = 1; j < parts.Length; j++)
             {
                 var a = parts[j - 1]; var b = parts[j];
@@ -59,7 +73,7 @@ internal static class LiveCurveRegression
                 Require(Math.Abs(left - right) < 1e-8, "Visible kink at a sampling boundary.");
                 var rising = a.End.Y - a.Start.Y;
                 var falling = b.End.Y - b.Start.Y;
-                Require(rising * falling > 0 ? left * rising > 0 : left == 0, "False shelf on a continuous slope.");
+                if (rising * falling > 0) Require(left * rising > 0, "False shelf on a continuous slope.");
             }
             for (var i = 0; i <= 1000; i++)
             {
@@ -99,7 +113,7 @@ internal static class LiveCurveRegression
             series.SetSamples(samples, chartOrigin, true);
             series.VisibleBounds(end - 60, end);
             var drawn = (EChartsCurve.Segment[])typeof(TrafficSeriesDrawing).GetField("_drawnSegments", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(series)!;
-            if (drawn.Length > 0) Require(drawn[^1].End.X == points[^1].X - 1.5, "Stroke extended beyond the latest measured knot.");
+            if (drawn.Length > 0) Require(drawn[^1].End.X == points[^1].X - 3.5, "Stroke extended beyond the latest measured knot.");
             var actual = (EChartsCurve.Segment[])typeof(TrafficSeriesDrawing).GetField("_currentSegments", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(series)!;
             if (previous.Length > 0)
             {
@@ -115,13 +129,22 @@ internal static class LiveCurveRegression
             }
             if (actual.Length > 0)
             {
-                foreach (var point in points.SkipLast(1))
-                    Require(Math.Abs(SampleCurve.ValueAt(points, actual, point.X) - point.Y) < 1e-8, "Retaining history missed a real sample.");
-                foreach (var segment in actual)
-                foreach (var p in new[] { segment.First, segment.Second })
-                    Require(p.Y >= Math.Min(segment.Start.Y, segment.End.Y) - 1e-8 && p.Y <= Math.Max(segment.Start.Y, segment.End.Y) + 1e-8,
-                        "The unseen suffix overshot its measured endpoints.");
-                Require(actual.Length == 3*(points.Length - 1)-1, "A sampling interval was split into a seam.");
+                var rawPoints = (Point[])typeof(TrafficSeriesDrawing).GetField("_points", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(series)!;
+                Require(points.SequenceEqual(rawPoints), "Trend changed the raw readings.");
+                for (var j = 1; j < points.Length - 1; j++)
+                {
+                    var y = .8539189639455065 * points[j].Y + .0730405180272468 * (points[j-1].Y + points[j+1].Y);
+                    Require(Math.Abs(SampleCurve.ValueAt(points, actual, points[j].X) - y) < 1e-8, "Wrong local trend.");
+                }
+                for (var j = 0; j < actual.Length; j++)
+                {
+                    var k = j / 10;
+                    var local = points.Skip(Math.Max(0, k-1)).Take(k == 0 ? 3 : 4);
+                    foreach (var p in new[] { actual[j].First, actual[j].Second })
+                        Require(p.Y >= local.Min(v => v.Y) - 1e-8 &&
+                            p.Y <= local.Max(v => v.Y) + 1e-8, "Control outside Gaussian support.");
+                }
+                Require(actual.Length == 10*(points.Length - 1)-7, "A sampling interval was split into a seam.");
                 var expected = SampleCurve.Build(points, true);
                 for (var j = 0; j < actual.Length; j++)
                 foreach (var pair in new[] { (actual[j].First, expected[j].First), (actual[j].Second, expected[j].Second) })
@@ -130,7 +153,7 @@ internal static class LiveCurveRegression
             previous = actual; oldPoints = points; oldOrigin = chartOrigin; oldEnd = end;
         }
         Require(checkedValues > 50000, "The stream did not exercise enough historical coordinates.");
-        Console.WriteLine($"Live curve stability PASS: {checkedValues} settled coordinates stable over 160s; complete Bezier cubics, no subdivided seams, 4.2/5.8s arrivals, fixed grid, live edge, varying Y scale, pruning and true knots.");
+        Console.WriteLine($"Live curve stability PASS: {checkedValues} settled coordinates stable over 160s; complete Bezier cubics, no subdivided seams, 4.2/5.8s arrivals, fixed grid, live edge, varying Y scale, pruning and raw measurements.");
     }
 
     private static void VerifySamplingClock()
@@ -153,8 +176,8 @@ internal static class LiveCurveRegression
                 timeline.Observe(wall, period, wall);
                 var latest = samples[^1]; var at = (latest.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds;
                 var end = (sampling.Read(samples, timeline.Read(wall), wall, period) - DateTimeOffset.UnixEpoch).TotalSeconds;
-                var frontier = at - Math.Min(period / 3, 1.5);
-                Require(sampling.Live && end <= frontier + 1e-7 && end >= at - period - 2.8,
+                var frontier = at - .7 * period;
+                Require(sampling.Live && end <= frontier + 1e-7 && end >= at - 1.7 * period - 1.3,
                     "Playback ran beyond the confirmed curve or accumulated delay.");
                 minimumCoverage = Math.Min(minimumCoverage, frontier - end);
                 if (previous is { } old) Require(end - old is >= .09799 and <= .10201, "The visible window paused or jumped.");

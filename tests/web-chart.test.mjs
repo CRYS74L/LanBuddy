@@ -28,14 +28,15 @@ test("missing batches split both line and area without creating a false bridge",
  assert.equal((series.path.match(/M/g)||[]).length,2);
  assert.equal((series.area.match(/Z/g)||[]).length,2);
  assert.equal(chartFunctions.trafficCurveBounds(series.points,series.segments,10,20),null);
- assert.equal(series.segments.length,6);
+ assert.equal(series.segments.length,20);
 });
 
 test("a series ends at its last measurement without a horizontal extrapolation",()=>{
   const points=[{time:1000,download:1024},{time:5000,download:2048}];
   const series=chartFunctions.trafficSeries(points,"download",t=>t/1000,v=>v,0);
   assert.deepEqual(series.points,[[1,1024],[5,2048]]);
-  assert.ok(series.path.endsWith("5,2048"));
+  assert.equal(series.segments.at(-1)[3][0],5);
+  assert.ok(series.path.endsWith(series.segments.at(-1)[3].join(",")));
   assert.ok(!series.path.includes("H"));
   assert.equal(points.length,2);
 });
@@ -63,7 +64,10 @@ test("axis bounds ignore expired data and peaks outside the visible time window"
   assert.deepEqual(chartFunctions.trafficViewportScale([{time:-28800000,upload:1,download:900000}],1,0),{min:0,max:1024});
   const entering=chartFunctions.trafficViewportScale([{time:0,upload:100,download:100},{time:2000,upload:900000,download:900000}],1,1000);
   assert.equal(entering.min,0);
-  assert.ok(Math.abs(entering.max-495045)<.0001);
+  const points=[[0,100],[2,900000]];
+  const visible=chartFunctions.trafficCurveValue(points,chartFunctions.sampleSegments(points),1);
+  assert.ok(Math.abs(entering.max-(visible+(visible-100)*.1))<.0001);
+  assert.ok(Math.abs(entering.max-495045)<1e-6);
 });
 
 test("time coordinates keep their complete set while the window advances through fractional seconds", () => {
@@ -113,7 +117,7 @@ test("zoom preserves normalized Bezier controls", () => {
   const expected=draw(2).segments;
   actual.forEach((s,i)=>s.forEach(([x,y],j)=>{
     assert.ok(Math.abs(x-expected[i][j][0])<1e-10);
-    assert.equal(y,expected[i][j][1]);
+    assert.ok(Math.abs(y-expected[i][j][1])<1e-10);
   }));
 });
 
@@ -194,8 +198,8 @@ test("series connects real samples across placeholders without generating zero p
   ];
   const up=chartFunctions.trafficSeries(samples,"upload",t=>t/100,v=>40-v,50);
   assert.deepEqual(up.points,[[0,30],[90,20]]);
-  assert.equal(up.segments.length,3);
-  assert.ok(up.path.startsWith("M0,30C") && up.path.endsWith(" 90,20"));
+  assert.equal(up.segments.length,10);
+  assert.ok(up.path.startsWith("M0,") && up.path.endsWith(up.segments.at(-1)[3].join(",")));
   assert.equal(up.area,up.path+"L90,50L0,50Z");
   assert.ok(up.segments.flat().every(([x,y])=>x>=0&&x<=90&&y>=20&&y<=30));
   assert.deepEqual(
@@ -241,10 +245,10 @@ test("tooltip tries native right 12px then left 12px and stays within narrow bou
     { x: 60, y: 25 },
   );
 });
-test("traffic curve passes through every sample and preserves interior segments", () => {
+test("traffic trend rounds measured vertices and preserves interior segments", () => {
   const wave=trafficCurve([[0,10],[10,0],[20,10]]);
-  assert.ok(wave.startsWith("M0,10") && wave.includes(" 10,0C") && wave.endsWith(" 20,10"));
-  assert.equal(wave.split("C").length,7);
+  assert.ok(wave.startsWith("M0,") && wave.includes(" 10,1.46081") && wave.includes(" 20,"));
+  assert.equal(wave.split("C").length,21);
   assert.equal(trafficCurve([[5, 8]]), "");
 });
 test("small real traffic stays visible, empty history has a safe scale", () => {
@@ -278,15 +282,16 @@ test("session duration uses both endpoints and handles long sessions", () => {
 test("appending a spike preserves interior segments and curves stay bounded", () => {
  const points = [[0, 0], [9, 30], [21, 0]];
  assert.equal(trafficCurve([...points, [27, 90]]).split("C")[1], trafficCurve(points).split("C")[1]);
- const knots = [points[0],...chartFunctions.sampleSegments(points).map(s=>s[3])];
- assert.deepEqual(knots.filter((_,i)=>i%3===0),points);
+ const knots = [chartFunctions.sampleSegments(points)[0][0],...chartFunctions.sampleSegments(points).map(s=>s[3])];
+ assert.deepEqual(knots.filter((_,i)=>i%10===0).map(p=>p[0]),[0,9,21]);
+ assert.ok(Math.abs(knots[10][1]-25.6175689183652)<1e-9);
  const commands = trafficCurve(points).split("C").slice(1);
  commands.forEach((command, i) => {
   const v = command.trim().split(/[ ,]+/).map(Number), a = knots[i], b = knots[i+1];
   assert.deepEqual(v.slice(4), b);
   for (let k=0;k<=100;k++) {
    const t=k/100,u=1-t,y=u*u*u*a[1]+3*u*u*t*v[1]+3*u*t*t*v[3]+t*t*t*b[1];
-   assert.ok(y>=Math.min(a[1],b[1])-1e-9 && y<=Math.max(a[1],b[1])+1e-9);
+   assert.ok(y>=0 && y<=30, "Trend overshot the measured range");
   }
  });
 });
@@ -323,7 +328,11 @@ test("appending samples never moves the previous terminal controls or knots",()=
  const middle=draw(appended),end=draw([...appended,{time:20000,upload:200}]);
  assert.ok(middle.path.startsWith(start.path) && end.path.startsWith(middle.path));
  assert.deepEqual(middle.points,appended.map(p=>[p.time/1000,-p.upload]));
- for(const curve of [start,middle,end])assert.deepEqual(curve.segments.filter((_,i)=>i%3===2).map(s=>s[3]),curve.points.slice(1,-1));
+ for(const {points,segments} of [start,middle,end])for(let i=1;i<points.length-1;i++){
+   const [x,y]=segments[10*i-1][3];
+   assert.equal(x,points[i][0]);
+   assert.ok(Math.abs(y-.8539189639455065*points[i][1]-.0730405180272468*(points[i-1][1]+points[i+1][1]))<1e-9);
+ }
  assert.deepEqual(end.segments,chartFunctions.sampleSegments(end.points,true));
  // Pruning the history's origin must not drag retained controls through time.
  const shifted=chartFunctions.trafficSeries(appended.slice(1),"upload",t=>(t-5000)/1000,v=>-v,0);
@@ -368,7 +377,7 @@ test("multi-step peaks, valleys and alternating waves retain symmetry at subpixe
     const data=values.map((download,i)=>({time:i*250,download}));
     const draw=(x,y)=>chartFunctions.trafficSeries(data,"download",t=>x*t/1000,v=>v*y,0);
     const {segments,points}=draw(.1,.001);
-    assert.equal(segments.length,3*(values.length-1));
+    assert.equal(segments.length,10*(values.length-1));
     const large=draw(20,10000);
     large.segments.forEach((s,i)=>s.forEach(([x,y],j)=>{
       assert.ok(Math.abs(segments[i][j][0]-x/200)<1e-10);
@@ -380,7 +389,7 @@ test("multi-step peaks, valleys and alternating waves retain symmetry at subpixe
       assert.ok(Math.abs(incoming-outgoing)<1e-8);
       const d=p[1]-segments[j-1][0][1];
       if(d*(segments[j][3][1]-p[1])>0)assert.ok(incoming*d>0);
-      else assert.equal(Math.abs(incoming),0);
+      else if(j===segments.length/2)assert.ok(Math.abs(incoming)<1e-8);
     }
     const at=x=>chartFunctions.trafficCurveValue(points,segments,x);
     for(let i=0;i<=1000;i++){
@@ -390,20 +399,31 @@ test("multi-step peaks, valleys and alternating waves retain symmetry at subpixe
   }
 });
 
-test("uneven ramps never acquire a second inflection between adjacent readings",()=>{
-  const values=[5,8,130,6,62,38,49,58,70,26,121,72,30,119,110,22];
-  const points=values.map((v,i)=>[i,v]),segments=chartFunctions.sampleSegments(points);
-  for(let i=0;i<points.length-1;i++){
-    const at=j=>chartFunctions.trafficCurveValue(points,segments,i+j/128);
-    let turns=0,sign=0;
-    for(let j=1;j<128;j++){
-      const curvature=at(j-1)-2*at(j)+at(j+1);
-      if(Math.abs(curvature)<1e-7)continue;
-      if(sign && Math.sign(curvature)!==sign)turns++;
-      sign=Math.sign(curvature);
+test("uneven ramps and isolated spikes track the full Gaussian including both feet",()=>{
+  for(const values of [[5,8,130,6,62,38,49,58,70,26,121,72,30,119,110,22],
+    [0,0,0,100,0,0,0],[2,2,3,26,2,4,10,1,0,135,8,1,2]]){
+    const points=values.map((v,i)=>[i,v]),segments=chartFunctions.sampleSegments(points);
+    const span=Math.max(...values)-Math.min(...values);
+    for(let j=0;j<=128*(values.length-1);j++){
+      const x=j/128;
+      let sum=0,total=0;
+      for(const [t,value] of points){
+        const weight=Math.exp(-2.5*(x-t)**2);
+        sum+=value*weight;
+        total+=weight;
+      }
+      const actual=chartFunctions.trafficCurveValue(points,segments,x);
+      assert.ok(Math.abs(actual-sum/total)<.0055*span,`Gaussian shape changed at ${x}`);
     }
-    assert.ok(turns<=1,`False bend in interval ${i}`);
   }
+});
+
+test("the visible trend includes a displaced crest even before the raw peak enters",()=>{
+  const points=[[0,90],[5,100],[10,0]],segments=chartFunctions.sampleSegments(points);
+  const bounds=chartFunctions.trafficCurveBounds(points,segments,0,4.99);
+  const ys=Array.from({length:5000},(_,j)=>chartFunctions.trafficCurveValue(points,segments,4.99*j/4999));
+  assert.ok(bounds.max>94 && bounds.max<100);
+  assert.ok(Math.abs(bounds.max-Math.max(...ys))<1e-5);
 });
 
 test("a high baseline cannot turn a rounded peak into a sharp corner",()=>{
@@ -416,17 +436,31 @@ test("a high baseline cannot turn a rounded peak into a sharp corner",()=>{
   }));
   // At 5% of a sampling interval the stroke should still hug the peak.
   const near=chartFunctions.trafficCurveValue([],raised,10.25);
-  assert.ok(near>513-8*.03 && near<513);
+  const peak=513-.0730405180272468*17;
+  assert.ok(near>peak-8*.03 && near<peak);
 });
 
-test("isolated peaks follow one unbroken cubic through both shoulder joins",()=>{
+test("the foot blends into a flat line with continuous slope and curvature",()=>{
+  function derivatives([x,y],[a,b],[c,d]){
+    const slope=(b-y)/(a-x);
+    return [slope,2*(d-y-slope*(c-x))/(3*(a-x)**2)];
+  }
   for(const period of [.25,2.5,5,10,20]){
-    const points=[[0,0],[period,100],[period*2,0]];
+    const points=[0,0,100,0,0,8,20,5,0].map((y,i)=>[i*period,y]);
     const segments=chartFunctions.sampleSegments(points);
-    for(let j=0;j<=200;j++){
-      const t=j/200,y=t*t*(3-2*t),x=period*(1.35*t*(1-t)*(1-2*t)+y);
-      for(const time of [x,period*2-x])
-        assert.ok(Math.abs(chartFunctions.trafficCurveValue(points,segments,time)-100*y)<1e-6);
+    for(let j=1;j<segments.length;j++){
+      const a=segments[j-1],b=segments[j];
+      const before=derivatives(a[3],a[2],a[1]),after=derivatives(...b);
+      for(let k=0;k<2;k++)assert.ok(Math.abs(before[k]-after[k])<1e-6);
     }
+    const at=x=>chartFunctions.trafficCurveValue(points,segments,x);
+    for(let j=0;j<=200;j++){
+      const t=j/200;
+      assert.ok(Math.abs(at(period*(1+t))-at(period*(3-t)))<1e-6);
+    }
+    const w=.7*period;
+    assert.ok(Math.abs(at(period-w))<1e-9);
+    assert.ok(Math.abs(at(period)-7.30405180272468)<1e-6);
+    assert.ok(Math.abs(at(2*period)-85.39189639455)<1e-6);
   }
 });

@@ -30,9 +30,9 @@ internal static class ChartTimelineRegression
         Check(visible.Count == 0, "Expired history does not create a long sequence of artificial time slots");
         var curve = new[] { new System.Windows.Point(0,100), new System.Windows.Point(5,100), new System.Windows.Point(10,1000000), new System.Windows.Point(15,100) };
         var segments = SampleCurve.Build(curve);
-        Check(SampleCurve.VisibleBounds(curve, segments, -60, 5)?.Maximum == 100, "A wholly hidden peak cannot enlarge the Y axis");
+        Check(SampleCurve.VisibleBounds(curve, segments, -60, 1.5)?.Maximum == 100, "A wholly hidden peak cannot enlarge the Y axis");
         var entering = SampleCurve.VisibleBounds(curve, segments, -54, 6)!.Value;
-        Check(entering.Maximum is > 10000 and < 200000, "The visible rise is measured at the exact right clipping boundary");
+        Check(Math.Abs(entering.Maximum - 182032.463298) < .001, "The visible rise is measured at the exact right clipping boundary");
         Check(SampleCurve.VisibleBounds(curve, segments, -50, 10)?.Maximum == 1000000, "The full peak contributes when it enters the viewport");
 
         Exception? error = null;
@@ -80,7 +80,7 @@ internal static class ChartTimelineRegression
                 Capture(window, "device-entry");
                 Pump(650);
                 var presentation = (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)!;
-                Check((DateTimeOffset.Now - presentation).TotalSeconds is > 6.8 and < 7.2,
+                Check((DateTimeOffset.Now - presentation).TotalSeconds is > 8.8 and < 9.2,
                     "Switching devices does not fast-forward through the old cached window");
 
                 chart.DeviceKey = "peak-fixture";
@@ -104,7 +104,7 @@ internal static class ChartTimelineRegression
                 Capture(chart, "peak-visible");
                 window.Hide(); Pump(120); window.Show(); Pump(45);
                 presentation = (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)!;
-                Check((DateTimeOffset.Now - presentation).TotalSeconds is > 6.8 and < 7.2,
+                Check((DateTimeOffset.Now - presentation).TotalSeconds is > 8.8 and < 9.2,
                     "Resuming a hidden window does not replay buffered time");
 
                 chart.DeviceKey = "zero";
@@ -140,7 +140,7 @@ internal static class ChartTimelineRegression
                 Pump(120);
                 Check(HasGreenAtRight(chart, 1024), "A sampling phase offset cannot open a gap");
                 var phasePresentation = (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)!;
-                Check((DateTimeOffset.Now - phasePresentation).TotalSeconds is > 10.8 and < 11.2,
+                Check((DateTimeOffset.Now - phasePresentation).TotalSeconds is > 12.8 and < 13.2,
                     "The viewport applies the four-second coordinate phase without losing coverage");
                 Capture(chart, "sampling-phase-right-edge");
                 chart.DeviceKey = "smooth-shoulders";

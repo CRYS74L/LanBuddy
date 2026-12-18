@@ -30,8 +30,7 @@ internal sealed class ChartSamplingClock
             return last.Timestamp;
         }
 
-        // One detected period plus the original polling allowance. Only
-        // the final shoulder is pending, never an entire extra period.
+        // Reserve the Gaussian support plus half a second for polling jitter.
         var phase = double.PositiveInfinity;
         for (var i = samples.Count - 1; i >= Math.Max(0, samples.Count - 8); i--)
         {
@@ -39,7 +38,7 @@ internal sealed class ChartSamplingClock
             phase = Math.Min(phase, (s.Timestamp - (s.ReceivedAt ?? s.Timestamp)).TotalSeconds);
             if (s.StartsNewSegment) break;
         }
-        var delay = Math.Clamp(period, 1, 60) + 2;
+        var delay = 1.7 * period + .5;
         var target = wall + phase - delay;
         var at = (last.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds;
         var startup = Live && (samples.Count == 2 || samples[^2].StartsNewSegment);
@@ -57,7 +56,7 @@ internal sealed class ChartSamplingClock
         }
         if (Live)
         {
-            var frontier = at - SampleCurve.Shoulder((last.Timestamp - samples[^2].Timestamp).TotalSeconds);
+            var frontier = at - .7 * (last.Timestamp - samples[^2].Timestamp).TotalSeconds;
             _position = Math.Min(_position, frontier);
         }
         _initialized = true;

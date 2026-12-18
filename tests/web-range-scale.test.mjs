@@ -126,6 +126,6 @@ test("rolling right edge reveals only immutable geometry, and stops at a real in
   }
   advance(12000);draw(32000);
   assert.ok(line.line.attributes.d.startsWith(path));
-  assert.equal(line.curve.segments.at(-1)[3][1],-0);
+  assert.ok(line.curve.segments.at(-1)[3][1]===0);
   assert.ok(chart.x(chart.samples.at(-1).time)<chart.right);
 });

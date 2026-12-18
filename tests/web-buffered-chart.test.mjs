@@ -7,6 +7,7 @@ const samples = [
   { time: 5000, download: 100, upload: 100 },
   { time: 10000, download: 1_000_000, upload: 100 },
   { time: 15000, download: 100, upload: 100 },
+  { time: 20000, download: 100, upload: 100 },
 ];
 
 test("live playback moves at real-time speed through cached responses and resumes without history replay", () => {
@@ -22,13 +23,19 @@ test("live playback moves at real-time speed through cached responses and resume
 });
 
 test("a buffered peak changes the Y axis only as its visible rise enters the viewport", () => {
-  assert.deepEqual(trafficViewportScale(samples, 1, 5000), { min: 0, max: 120 });
+  assert.deepEqual(trafficViewportScale(samples, 1, 1500), { min: 0, max: 120 });
   const entering = trafficViewportScale(samples, 1, 6000);
-  assert.ok(entering.max > 10_000 && entering.max < 200_000,
+  assert.ok(Math.abs(entering.max-200225.709628)<.01,
     `The partially visible rise should control the scale, got ${entering.max}`);
   const nearPeak = trafficViewportScale(samples, 1, 9000);
-  // Mirror positions add to the two endpoint bounds, including 10% axis padding.
-  assert.ok(Math.abs(nearPeak.max + entering.max - (1_099_990 + 100)) < .001);
+  // Equal flat runs on either side must give mirrored shoulders.
+  const points=samples.map(p=>[p.time/1000,p.download]);
+  const parts=sampleSegments(points);
+  for(const x of [5,6,9]){
+    const y=trafficCurveValue(points,parts,x);
+    assert.ok(Math.abs(y-trafficCurveValue(points,parts,20-x))<.001);
+    assert.ok(Math.abs(trafficViewportScale(samples,1,x*1000).max-(y+(y-100)*.1))<.001);
+  }
   assert.ok(nearPeak.max > entering.max && nearPeak.max < 1_099_990);
   assert.equal(trafficViewportScale(samples, 1, 10000).max, 1_099_990);
 });
@@ -40,7 +47,7 @@ test("an old peak beyond the left clip cannot set the scale for the entire visib
 });
 
 test("a flat visible interval keeps its scale while a hidden peak waits in the buffer", () => {
-  for(let now=17;now<5000;now+=17)
+  for(let now=17;now<1500;now+=17)
     assert.deepEqual(trafficViewportScale(samples,1,now),{min:0,max:120});
 });
 
@@ -54,7 +61,7 @@ test("streaming keeps complete Bezier cubics and settled history stable without 
     const start=frame(),middle=frame(),curve=frame();
     if(previous?.segments.length)assert.deepEqual(start.segments.slice(0,previous.segments.length),previous.segments);
     const expected=sampleSegments(source.map(p=>[p.time/1000,-p.download/1024]),true);
-    assert.equal(curve.segments.length,Math.max(0,3*(source.length-1)-1),"A real interval was split into a visible seam");
+    assert.equal(curve.segments.length,Math.max(0,10*(source.length-1)-7),"A real interval was split into a visible seam");
     for(let j=0;j<expected.length;j++)for(let k=0;k<4;k++)for(let c=0;c<2;c++)
       assert.ok(Math.abs(curve.segments[j][k][c]-expected[j][k][c])<1e-9,"Settled geometry differs from the time-domain curve");
     if(previous?.segments.length){
@@ -64,10 +71,15 @@ test("streaming keeps complete Bezier cubics and settled history stable without 
           `Settled history changed at wall=${i},x=${x}`);checked++;
       }
     }
-    for(const sample of source.slice(0,-1))if(curve.segments.length)
-      assert.ok(Math.abs(trafficCurveValue(curve.points,curve.segments,sample.time/1000)+sample.download/1024)<1e-8);
-    for(const c of [start,middle,curve])for(const segment of c.segments)for(const control of segment)
-      assert.ok(control[1]>=Math.min(segment[0][1],segment[3][1])-1e-9&&control[1]<=Math.max(segment[0][1],segment[3][1])+1e-9);
+    assert.deepEqual(curve.points,source.map(p=>[p.time/1000,-p.download/1024]));
+    for(let i=1;i<source.length-1;i++){
+      const y=.8539189639455065*source[i].download+.0730405180272468*(source[i-1].download+source[i+1].download);
+      assert.ok(Math.abs(trafficCurveValue(curve.points,curve.segments,source[i].time/1000)+y/1024)<1e-8);
+    }
+    for(const c of [start,middle,curve])c.segments.forEach((segment,j)=>{
+      const k=Math.floor(j/10),local=c.points.slice(Math.max(0,k-1),k+3).map(p=>p[1]);
+      for(const [,y] of segment.slice(1,3))assert.ok(y>=Math.min(...local)-1e-9&&y<=Math.max(...local)+1e-9);
+    });
     previous=curve;
   }
   assert.ok(checked>100000);
@@ -85,8 +97,8 @@ test("appending and scaling preserve all previous intervals from the first frame
   samples.push({time:15000,download:1200});
   const start=draw(1),end=draw(1);
   assert.equal(start.path,end.path);
-  assert.equal(start.segments.length,8);assert.equal(end.segments.length,8);
-  assert.deepEqual(end.segments.slice(0,-3),original.segments);
+  assert.equal(start.segments.length,23);assert.equal(end.segments.length,23);
+  assert.deepEqual(end.segments.slice(0,-10),original.segments);
 });
 
 test("viewport shares the sampling phase so a four-second coordinate offset cannot create a right-edge gap",()=>{
@@ -98,7 +110,7 @@ test("viewport shares the sampling phase so a four-second coordinate offset cann
       const wall=970+tick;
       source.observe(wall,5,tick);
       const end=sampling.read(points,source.read(tick)*1000,tick*1000,5)/1000;
-      assert.ok(Math.abs(end-wall-phase+7)<1e-7 && end<=968.5+phase);
+      assert.ok(Math.abs(end-wall-phase+9)<1e-7 && end<=966.5+phase);
       assert.ok(sampling.live);
     }
   }
@@ -112,7 +124,7 @@ test("refining the initial period from 4.75 to 5 seconds never resets playback",
     if(tick===5000)samples.push({time:19250,receivedTime:19250,intervalSeconds:5});
     const end=clock.read(samples,14250+tick,tick,5);
     if(previous!==undefined)assert.ok(Math.abs(end-previous-10)<.201);
-    assert.ok(end<=samples.at(-1).time-1500);
+    assert.ok(end<=samples.at(-1).time-3500);
     previous=end;
   }
 });
@@ -131,8 +143,8 @@ test("slow cadence drift and polling jitter stay covered without pausing, retimi
       source.observe(wall,period,wall);
       const latest=points.at(-1);
       const end=sampling.read(points,source.read(wall)*1000,wall*1000,period)/1000;
-      const coverage=latest.time/1000-Math.min(period/3,1.5)-end;
-      assert.ok(sampling.live && coverage>=-1e-8 && end>=latest.time/1000-period-2.8);
+      const coverage=latest.time/1000-.7*period-end;
+      assert.ok(sampling.live && coverage>=-1e-8 && end>=latest.time/1000-1.7*period-1.3);
       minCoverage=Math.min(minCoverage,coverage);
       if(previousEnd!==null)assert.ok(end-previousEnd>=.09799&&end-previousEnd<=.10201,"Playback paused or jumped");
       previousEnd=end;

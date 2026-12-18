@@ -17,7 +17,7 @@ internal static class RouterCadenceRegression
             Require(Math.Abs(Value(0,t)-Value(1,1-t)) < 1e-9, "Equal-time 0,30,0 curve is asymmetric.");
             Require(Value(0,t)>=0 && Value(0,t)<=30, "Curve overshot measured values.");
         }
-        Require(segments[2].Second.Y==30 && segments[3].First.Y==30, "Peak does not have a continuous tangent.");
+        Require(Math.Abs(segments[9].Second.Y-25.6175689183652)<1e-9 && Math.Abs(segments[9].Second.Y-segments[10].First.Y)<1e-9, "Peak does not have a continuous tangent.");
         var timeline = new LanPod.Controls.ChartTimeline();
         timeline.Observe(10, 5, 100);
         Require(timeline.Read(100) == 10 && timeline.Read(102.5) == 12.5 && timeline.Read(106) == 16,

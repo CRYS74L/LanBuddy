@@ -4,79 +4,45 @@ namespace LanPod.Controls;
 
 internal static class SampleCurve
 {
-    // The two shoulders are reflections of the same construction. Only the
-    // last shoulder depends on the next measurement. Bound its duration so it
-    // fits inside the existing two-second polling allowance even on slow routers.
-    internal static double Shoulder(double seconds) => Math.Min(seconds / 3, 1.5);
-
-    private readonly record struct Arc(double W, double Y, double M, double First, double Second, double Width);
-
-    // Split a single symmetric cubic (0,0), (.45,0), (.55,1), (1,1)
-    // at the two shoulder boundaries. Its middle is fixed on arrival.
-    private static Arc Profile(double seconds)
-    {
-        const double handle = .45;
-        var w = Shoulder(seconds) / seconds;
-        var lo = 0d; var hi = .5;
-        for (var j = 0; j < 40; j++)
-        {
-            var t = (lo + hi) / 2;
-            var x = 3 * handle * t * (1 - t) * (1 - 2 * t) + t * t * (3 - 2 * t);
-            if (x < w) lo = t; else hi = t;
-        }
-        var u = (lo + hi) / 2;
-        var y = u * u * (3 - 2 * u);
-        var a = handle * u;
-        var b = 2 * a + (1 - 3 * handle) * u * u;
-        var m = (y - u * u) / (w - b);
-        var cross = w - y / m;
-        return new(w, y, m, a / cross, (w - b) / (w - cross), (w - b) * (1 - 2 * u) / u);
-    }
+    // Sample the normalized Gaussian on a tenth-period grid. The last
+    // nonzero weight is 1.5 periods away. Cubic B-spline reconstruction
+    // adds two steps of support, so no later sample can affect this prefix.
+    internal const int Steps = 10;
+    private static readonly double[] Weights = Enumerable.Range(0, 16)
+        .Select(i => Math.Exp(-2.5 * Math.Pow(i / (double)Steps, 2))).ToArray();
 
     internal static EChartsCurve.Segment[] Build(IReadOnlyList<Point> points, bool live = false)
     {
         if (points.Count < 2) return [];
-        var segments = new EChartsCurve.Segment[3 * (points.Count - 1) - (live ? 1 : 0)];
-        var slope = 0d;
-        var profile = Profile(points[1].X - points[0].X);
-        for (var i = 1; i < points.Count; i++)
+        var last = points.Count - 1;
+        var segments = new EChartsCurve.Segment[last * Steps - (live ? 7 : 0)];
+        double Value(int j)
         {
-            var a = points[i - 1]; var b = points[i];
-            var h = b.X - a.X; var d = b.Y - a.Y;
-            var (w, y, m, firstRatio, secondRatio, width) = profile;
-            var next = 0d;
-            if (i + 1 < points.Count)
+            var start = Math.Max(0, (j - 15 + Steps - 1) / Steps);
+            var end = Math.Min(last, (j + 15) / Steps);
+            var origin = points[start].Y;
+            var sum = 0d; var total = 0d;
+            for (var i = start; i <= end; i++)
             {
-                var c = points[i + 1];
-                var k = c.X - b.X;
-                var right = (c.Y - b.Y) / k;
-                if (k != h) profile = Profile(k);
-                if (d * right > 0)
-                    next = Math.CopySign(.92 * Math.Min(Math.Abs(d / h) * y / w,
-                        Math.Abs(right) * profile.Y / profile.W), d);
+                var weight = Weights[Math.Abs(j - i * Steps)];
+                sum += weight * (points[i].Y - origin);
+                total += weight;
             }
-
-            EChartsCurve.Segment Corner(Point p, int sign, double tangent)
-            {
-                var s = d == 0 ? 0 : tangent * h / d;
-                // Keep the control polygon convex by placing both handles
-                // between their endpoint and the intersection of the tangents.
-                var cross = (w * m - y) / (m - s);
-                var first = firstRatio * cross;
-                var second = w - secondRatio * (w - cross);
-                Point At(double x, double v) => new(p.X + sign * h * x, p.Y + sign * d * v);
-                return new(p, At(first, s * first), At(second, y - m * (w - second)), At(w, y));
-            }
-            var left = Corner(a, 1, slope);
-            var rightCorner = Corner(b, -1, next);
-            var index = 3 * (i - 1);
-            segments[index] = left;
-            segments[index + 1] = new(left.End,
-                new(left.End.X + h * width, left.End.Y + d * width * m),
-                new(rightCorner.End.X - h * width, rightCorner.End.Y - d * width * m), rightCorner.End);
-            if (index + 2 < segments.Length)
-                segments[index + 2] = new(rightCorner.End, rightCorner.Second, rightCorner.First, b);
-            slope = next;
+            return origin + sum / total;
+        }
+        var a = Value(-1); var b = Value(0); var c = Value(1);
+        var startPoint = new Point(points[0].X, b + ((a - b) + (c - b)) / 6);
+        for (var j = 0; j < segments.Length; j++)
+        {
+            var i = j / Steps;
+            var x = points[i].X;
+            var dx = (points[i + 1].X - x) / Steps;
+            var endX = (j + 1) % Steps == 0 ? points[i + 1].X : x + dx * ((j + 1) % Steps);
+            var next = Value(j + 2);
+            var end = new Point(endX, c + ((b - c) + (next - c)) / 6);
+            segments[j] = new(startPoint, new(startPoint.X + dx / 3, b + (c - b) / 3),
+                new(endX - dx / 3, c + (b - c) / 3), end);
+            startPoint = end; b = c; c = next;
         }
         return segments;
     }
@@ -94,6 +60,17 @@ internal static class SampleCurve
             var a = SegmentValue(segment, Math.Max(left, segment.Start.X));
             var b = SegmentValue(segment, Math.Min(right, segment.End.X));
             min = Math.Min(min, Math.Min(a, b)); max = Math.Max(max, Math.Max(a, b));
+            // An asymmetric turn can reach its extremum before the raw peak
+            // enters the viewport. Solve for a zero of the cubic derivative.
+            var start = segment.First.Y - segment.Start.Y;
+            var end = segment.End.Y - segment.Second.Y;
+            if (start * end >= 0) continue;
+            var middle = segment.Second.Y - segment.First.Y;
+            var t = start / (start - middle + Math.CopySign(Math.Sqrt(middle * middle - start * end), start));
+            var x = Cubic(segment.Start.X, segment.First.X, segment.Second.X, segment.End.X, t);
+            if (x < left || x > right) continue;
+            var y = Cubic(segment.Start.Y, segment.First.Y, segment.Second.Y, segment.End.Y, t);
+            min = Math.Min(min, y); max = Math.Max(max, y);
         }
         foreach (var point in points)
             if (point.X >= left && point.X <= right)
@@ -115,7 +92,7 @@ internal static class SampleCurve
     {
         if (x <= segment.Start.X) return segment.Start.Y;
         if (x >= segment.End.X) return segment.End.Y;
-        if (segment.Start.Y == segment.End.Y) return segment.Start.Y;
+        if (segment.Start.Y == segment.End.Y && segment.First.Y == segment.Start.Y && segment.Second.Y == segment.Start.Y) return segment.Start.Y;
         // Time is not the Bezier parameter when ECharts bends the x controls.
         var lower = 0d; var upper = 1d;
         for (var i = 0; i < 36; i++)

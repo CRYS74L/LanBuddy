@@ -46,8 +46,11 @@ export function trafficCurveValue(points,segments,x) {
   let lo=0,hi=segments.length;
   while(lo<hi){const middle=(lo+hi)>>1;if(segments[middle][3][0]<x)lo=middle+1;else hi=middle;}
   if(lo===segments.length)return segments.at(-1)[3][1];
-  const [a,first,second,b]=segments[lo];
-  if(x<=a[0]||a[1]===b[1])return a[1];
+  return segmentValue(segments[lo],x);
+}
+
+function segmentValue([a,first,second,b],x){
+  if(x<=a[0]||a[1]===b[1]&&first[1]===a[1]&&second[1]===a[1])return a[1];
   if(x>=b[0])return b[1];
   // ECharts also bends x: invert the actual cubic before evaluating its y.
   let lower=0,upper=1;
@@ -63,9 +66,19 @@ export function trafficCurveBounds(points,segments,left,right) {
   let min=Infinity,max=-Infinity;
   for(const segment of segments){
     if(segment[3][0]<left||segment[0][0]>right)continue;
-    const a=trafficCurveValue(points,[segment],Math.max(left,segment[0][0]));
-    const b=trafficCurveValue(points,[segment],Math.min(right,segment[3][0]));
+    const a=segmentValue(segment,Math.max(left,segment[0][0]));
+    const b=segmentValue(segment,Math.min(right,segment[3][0]));
     min=Math.min(min,a,b);max=Math.max(max,a,b);
+    // A trend segment can have an interior extremum before the raw
+    // peak enters the viewport. Solve the quadratic derivative in (0,1).
+    const [p,q,r,s]=segment,start=q[1]-p[1],end=s[1]-r[1];
+    if(start*end>=0)continue;
+    const middle=r[1]-q[1];
+    const t=start/(start-middle+Math.sign(start)*Math.sqrt(middle*middle-start*end));
+    const x=cubic(p[0],q[0],r[0],s[0],t);
+    if(x<left||x>right)continue;
+    const y=cubic(p[1],q[1],r[1],s[1],t);
+    min=Math.min(min,y);max=Math.max(max,y);
   }
   for(const point of points)if(point[0]>=left&&point[0]<=right){min=Math.min(min,point[1]);max=Math.max(max,point[1]);}
   return Number.isFinite(min)?{min,max}:null;
@@ -182,58 +195,49 @@ export function prepareTrafficData(samples) {
   }
   return [...byTime.values()].sort((a,b)=>a.time-b.time);
 }
-// Match SampleCurve.Build in time/rate space, independent of screen size.
-const shoulder=seconds=>Math.min(seconds/3,1.5);
-// de Casteljau subdivision of the same symmetric cubic as SampleCurve.Profile.
-function arcProfile(seconds){
-  const handle=.45,w=shoulder(seconds)/seconds;
-  let lo=0,hi=.5;
-  for(let j=0;j<40;j++){
-    const t=(lo+hi)/2;
-    const x=3*handle*t*(1-t)*(1-2*t)+t*t*(3-2*t);
-    if(x<w)lo=t;else hi=t;
+// Normalized Gaussian sampled on a tenth-period grid. A cubic B-spline
+// joins those ordinates without overshoot. The last nonzero weight is at
+// 1.5 periods and the spline adds two grid steps of support on each side.
+const steps=10;
+const weights=Array.from({length:16},(_,i)=>Math.exp(-2.5*(i/steps)**2));
+export function sampleSegments(points,live=false) {
+  if(points.length<2)return [];
+  const last=points.length-1,count=last*steps-(live?7:0);
+  function value(j){
+    const start=Math.max(0,Math.ceil((j-15)/steps)),end=Math.min(last,Math.floor((j+15)/steps));
+    const base=points[start][1];
+    let sum=0,total=0;
+    for(let i=start;i<=end;i++){
+      const weight=weights[Math.abs(j-i*steps)];
+      sum+=weight*(points[i][1]-base);
+      total+=weight;
+    }
+    return base+sum/total;
   }
-  const u=(lo+hi)/2,y=u*u*(3-2*u),a=handle*u,b=2*a+(1-3*handle)*u*u;
-  const m=(y-u*u)/(w-b),cross=w-y/m;
-  return {w,y,m,firstRatio:a/cross,secondRatio:(w-b)/(w-cross),width:(w-b)*(1-2*u)/u};
-}
-export function sampleSegments(points,live=false,times=null) {
   const segments=[];
-  const span=i=>times?(times[i]-times[i-1])/1000:points[i][0]-points[i-1][0];
-  let slope=0,profile=points.length>1?arcProfile(span(1)):null;
-  for(let i=1;i<points.length;i++){
-    const a=points[i-1],b=points[i],c=points[i+1],h=b[0]-a[0],d=b[1]-a[1];
-    const {w,y,m,firstRatio,secondRatio,width}=profile;
-    let next=0;
-    if(c){
-      const right=(c[1]-b[1])/(c[0]-b[0]);
-      if(span(i+1)!==span(i))profile=arcProfile(span(i+1));
-      if(d*right>0)next=Math.sign(d)*.92*Math.min(Math.abs(d/h)*y/w,Math.abs(right)*profile.y/profile.w);
-    }
-    function corner(p,sign,tangent){
-      const s=d?tangent*h/d:0,cross=(w*m-y)/(m-s);
-      const first=firstRatio*cross,second=w-secondRatio*(w-cross);
-      const at=(x,v)=>[p[0]+sign*h*x,p[1]+sign*d*v];
-      return [p,at(first,s*first),at(second,y-m*(w-second)),at(w,y)];
-    }
-    const left=corner(a,1,slope),right=corner(b,-1,next).reverse();
-    const l=left[3],r=right[0];
-    segments.push(left,[l,[l[0]+h*width,l[1]+d*width*m],[r[0]-h*width,r[1]-d*width*m],r]);
-    if(c||!live)segments.push(right);
-    slope=next;
+  const a=value(-1);
+  let b=value(0),c=value(1);
+  let start=[points[0][0],b+((a-b)+(c-b))/6];
+  for(let j=0;j<count;j++){
+    const i=Math.floor(j/steps),x=points[i][0],dx=(points[i+1][0]-x)/steps;
+    const endX=(j+1)%steps===0?points[i+1][0]:x+dx*((j+1)%steps);
+    const next=value(j+2);
+    const end=[endX,c+((b-c)+(next-c))/6];
+    segments.push([start,[start[0]+dx/3,b+(c-b)/3],[endX-dx/3,c+(b-c)/3],end]);
+    start=end;b=c;c=next;
   }
   return segments;
 }
 
 export function trafficSeries(samples, direction, x, y, bottom, live=false) {
-  const runs=[],times=[];let run=[],time=[];
+  const runs=[];let run=[];
   for(const sample of samples){
-    if((sample.startsNewSegment||!sample.placeholder&&sample[direction]==null)&&run.length){runs.push(run);times.push(time);run=[];time=[];}
-    if(!sample.placeholder&&sample[direction]!=null){run.push([x(sample.time),y(sample[direction])]);time.push(sample.time);}
+    if((sample.startsNewSegment||!sample.placeholder&&sample[direction]==null)&&run.length){runs.push(run);run=[];}
+    if(!sample.placeholder&&sample[direction]!=null){run.push([x(sample.time),y(sample[direction])]);}
   }
-  if(run.length){runs.push(run);times.push(time);}
+  if(run.length){runs.push(run);}
   const open=live && runs.at(-1)?.length>1 && samples.at(-1)[direction]!=null;
-  const segments=runs.flatMap((r,i)=>sampleSegments(r,open && r===runs.at(-1),times[i]));
+  const segments=runs.flatMap(r=>sampleSegments(r,open && r===runs.at(-1)));
   const points=runs.flat();
   const dots=runs.filter(run=>run.length===1).map(([p])=>`M${p.join(",")}l0,0`).join("");
   const path = trafficCurve(points, segments)+dots;
@@ -294,7 +298,7 @@ export class ChartSamplingClock {
       if(s.startsNewSegment)break;
     }
     const startup=this.live&&(samples.length===2||samples.at(-2).startsNewSegment);
-    const delay=Math.max(1000,Math.min(60000,period))+2000;
+    const delay=1.7*period+500;
     let target=wall+phase-delay;
     if(startup){
       const width=last.time-samples.at(-2).time;
@@ -306,7 +310,7 @@ export class ChartSamplingClock {
       this.position+=elapsed;
       this.position+=Math.max(-elapsed*.02,Math.min(elapsed*.02,target-this.position));
     }
-    if(this.live)this.position=Math.min(this.position,last.time-1000*shoulder((last.time-samples.at(-2).time)/1000));
+    if(this.live)this.position=Math.min(this.position,last.time-0.7*(last.time-samples.at(-2).time));
     this.initialized=true;
     this.period=period;
     return this.position;
