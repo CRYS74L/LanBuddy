@@ -74,6 +74,14 @@ internal static class TrafficMotionRegression
                 Require(chart.AnimationMilliseconds == window.TrafficRangeSegments.AnimationMilliseconds,
                     "The chart and range selector use different durations.");
                 if (profileOnly) { Profile(chart); return; }
+                var midnight = new DateTimeOffset(2026, 1, 2, 0, 0, 30, TimeSpan.FromHours(8));
+                Require(TrafficChart.FormatAxisTime(midnight.AddMinutes(-1), 1) == "23:59:30" &&
+                    TrafficChart.FormatAxisTime(midnight, 1) == "00:00:30" &&
+                    TrafficChart.FormatAxisTime(midnight, 5) == "00:00" &&
+                    TrafficChart.FormatAxisTime(midnight, 10) == "00:00", "Incorrect time axis precision.");
+                Require(TrafficChart.GetTimeAxisTicks(midnight.AddMinutes(-1), midnight, 1, 60, 150).Count == 1 &&
+                    TrafficChart.GetTimeAxisTicks(midnight.AddMinutes(-1), midnight, 1, 60, 300).Count == 4,
+                    "Full timestamps overlap on narrow plots.");
                 foreach (var range in new[] { 1, 5, 10 })
                 for (var fraction = 0; fraction < 1000; fraction += 17)
                 {

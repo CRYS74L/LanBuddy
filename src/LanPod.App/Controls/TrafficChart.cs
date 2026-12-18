@@ -407,9 +407,8 @@ public sealed class TrafficChart : FrameworkElement
             using var dc = _axisDrawing.Open();
             DrawAxisLabels(dc, left, top, bottom, scale);
         }
-        var timeFormat = rangeMinutes == 1 ? "mm:ss" : "HH:mm";
         var timeKey = string.Join('|', GetTimeAxisTicks(visibleStart, now, rangeMinutes, left, right)
-            .Select(point => point.Timestamp.ToString(timeFormat, CultureInfo.CurrentCulture)));
+            .Select(point => FormatAxisTime(point.Timestamp, rangeMinutes)));
         if (_timeKey != timeKey)
         {
             _timeKey = timeKey;
@@ -610,10 +609,14 @@ public sealed class TrafficChart : FrameworkElement
             TextAlignment.Right);
     }
 
+    internal static string FormatAxisTime(DateTimeOffset time, int rangeMinutes) =>
+        time.ToString(rangeMinutes == 1 ? "HH:mm:ss" : "HH:mm", CultureInfo.InvariantCulture);
+
     internal static IReadOnlyList<(DateTimeOffset Timestamp, double X)> GetTimeAxisTicks(
         DateTimeOffset start, DateTimeOffset end, int rangeMinutes, double left, double right)
     {
-        var minimumSpacing = rangeMinutes == 1 ? 35d : rangeMinutes == 5 ? 38d : 40d;
+        // The first and last labels extend inward rather than being centered.
+        var minimumSpacing = rangeMinutes == 1 ? (right - left < 100 ? 100d : 76d) : rangeMinutes == 5 ? 38d : 40d;
         var count = Math.Min(GetTimeAxisMaximumLabelCount(rangeMinutes),
             Math.Max(1, (int)Math.Floor((right - left) / minimumSpacing) + 1));
         var points = new (DateTimeOffset, double)[count];
@@ -630,11 +633,10 @@ public sealed class TrafficChart : FrameworkElement
     {
         var points = GetTimeAxisTicks(start, end, rangeMinutes, left, right);
         var brush = WithOpacity(LabelBrush, .72);
-        var format = rangeMinutes == 1 ? "mm:ss" : "HH:mm";
         for (var i = 0; i < points.Count; i++)
         {
             var alignment = i == 0 ? TextAlignment.Left : i == points.Count - 1 ? TextAlignment.Right : TextAlignment.Center;
-            DrawText(dc, points[i].Timestamp.ToString(format, CultureInfo.CurrentCulture),
+            DrawText(dc, FormatAxisTime(points[i].Timestamp, rangeMinutes),
                 new Point(points[i].X, bottom + 8), 10, brush, alignment);
         }
     }

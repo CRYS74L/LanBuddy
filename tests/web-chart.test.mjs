@@ -171,6 +171,23 @@ test("normalized slots and time-axis labels keep the server timestamp offset", (
   assert.equal(labels.at(-1).at, "2026-10-05T00:20:02+08:00");
 });
 
+test("one-minute SVG labels include hours across midnight, including on narrow plots",()=>{
+  const at="2026-01-02T00:00:30+08:00",end=Date.parse(at);
+  const node=()=>({getAttribute(){},setAttribute(){}});
+  for(const [range,width,count] of [[1,500,6],[1,240,4],[1,90,1],[5,500,6],[10,500,8]]){
+    const chart={width,height:170,gridSize:width+":170",start:end-range*60000,
+      left:60,right:60+width,top:23,bottom:138,samples:[{at}],min:0,max:1,
+      rateLabels:Array.from({length:3},node),timeLabels:Array.from({length:count},node)};
+    chartFunctions.TrafficChart.prototype.drawAxes.call(chart,range,end);
+    const labels=chart.timeLabels.map(n=>n.textContent);
+    if(range===1){
+      assert.equal(labels[0],"23:59:30");
+      if(count>1)assert.equal(labels.at(-1),"00:00:30");
+      assert.ok(labels.every(value=>/^\d{2}:\d{2}:\d{2}$/.test(value)));
+    }else assert.equal(labels.at(-1),"00:00");
+  }
+});
+
 test("time axis distributes coordinates evenly and respects the minimum pixel spacing", () => {
   assert.equal(typeof chartFunctions.trafficTimeAxis, "function");
   const minute = Array.from({ length: 61 }, (_, i) => ({ time: i * 1000 }));

@@ -170,7 +170,7 @@ export function trafficHoverSample(samples, target, start, end, intervalSeconds 
 
 export function trafficTimeAxisWindow(start, end, range, left, right, offsetSource = null) {
   range = normalizeRange(range);
-  const spacing = range === 1 ? 35 : range === 5 ? 38 : 40;
+  const spacing = range === 1 ? (right-left<100 ? 100 : 76) : range === 5 ? 38 : 40;
   const count = Math.min(range === 10 ? 8 : 6, Math.max(1, Math.floor((right-left)/spacing)+1));
   return Array.from({length:count},(_,i)=>{
     const progress = count===1 ? 0 : i/(count-1), time=start+(end-start)*progress;
@@ -567,7 +567,7 @@ export class TrafficChart {
     }
     ticks.forEach((point,i)=>{
       const node=this.timeLabels[i];set(node,"x",point.x);set(node,"y",this.bottom+18);set(node,"text-anchor",i===0?"start":i===ticks.length-1?"end":"middle");
-      text(node,range===1?clock(point.at).slice(3):clock(point.at,false));
+      text(node,clock(point.at,range===1));
     });
   }
   reset() {
