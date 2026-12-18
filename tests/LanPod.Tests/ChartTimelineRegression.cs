@@ -80,7 +80,7 @@ internal static class ChartTimelineRegression
                 Capture(window, "device-entry");
                 Pump(650);
                 var presentation = (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)!;
-                Check((DateTimeOffset.Now - presentation).TotalSeconds is > 10 and < 12,
+                Check((DateTimeOffset.Now - presentation).TotalSeconds is > 6.8 and < 7.2,
                     "Switching devices does not fast-forward through the old cached window");
 
                 chart.DeviceKey = "peak-fixture";
@@ -104,7 +104,7 @@ internal static class ChartTimelineRegression
                 Capture(chart, "peak-visible");
                 window.Hide(); Pump(120); window.Show(); Pump(45);
                 presentation = (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)!;
-                Check((DateTimeOffset.Now - presentation).TotalSeconds is > 10 and < 12,
+                Check((DateTimeOffset.Now - presentation).TotalSeconds is > 6.8 and < 7.2,
                     "Resuming a hidden window does not replay buffered time");
 
                 chart.DeviceKey = "zero";
@@ -140,7 +140,7 @@ internal static class ChartTimelineRegression
                 Pump(120);
                 Check(HasGreenAtRight(chart, 1024), "A sampling phase offset cannot open a gap");
                 var phasePresentation = (DateTimeOffset)typeof(TrafficChart).GetField("_presentationTime", Private)!.GetValue(chart)!;
-                Check((DateTimeOffset.Now - phasePresentation).TotalSeconds is > 14 and < 15,
+                Check((DateTimeOffset.Now - phasePresentation).TotalSeconds is > 10.8 and < 11.2,
                     "The viewport applies the four-second coordinate phase without losing coverage");
                 Capture(chart, "sampling-phase-right-edge");
                 chart.DeviceKey = "smooth-shoulders";

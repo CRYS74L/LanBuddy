@@ -189,7 +189,7 @@ internal static class TrafficMotionRegression
         // Repeated metadata delivery must not restart an unchanged curve.
         chart.Samples = chart.Samples.ToArray();
         Pump(1200); var final = Segments();
-        Require(middle.Length == beforeAppend.Length + 1 && middle.Take(beforeAppend.Length).SequenceEqual(beforeAppend)
+        Require(middle.Length == beforeAppend.Length + 3 && middle.Take(beforeAppend.Length).SequenceEqual(beforeAppend)
             && middle.SequenceEqual(final), "Appending a sample altered a previously drawn interval.");
         Pump(100); Require(final.SequenceEqual(Segments()), "Data refresh did not finish after 1800ms.");
         Require(chart.AnimationMilliseconds == 220, "Extending data refresh also changed the range selector duration.");

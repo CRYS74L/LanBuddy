@@ -182,33 +182,50 @@ export function prepareTrafficData(samples) {
   }
   return [...byTime.values()].sort((a,b)=>a.time-b.time);
 }
-// Same shape-preserving slopes as SampleCurve.Build.
-export function sampleSegments(points,live=false) {
+// Match SampleCurve.Build in time/rate space, independent of screen size.
+const shoulder=seconds=>Math.min(seconds/3,1.5);
+function roundness(a,b){
+  const sum=Math.abs(a)+Math.abs(b),t=sum?Math.min(1,1.6*Math.abs(b-a)/sum):0;
+  return .3+.7*t*t*(3-2*t);
+}
+export function sampleSegments(points,live=false,times=null) {
   const segments=[];
   let slope=0;
-  for(let i=1;i<points.length-(live?1:0);i++){
-    const a=points[i-1],b=points[i],c=points[i+1],h=b[0]-a[0];
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],c=points[i+1],h=b[0]-a[0],d=b[1]-a[1];
+    const f=roundness(a[1],b[1]);
     let next=0;
     if(c){
-      const k=c[0]-b[0],left=(b[1]-a[1])/h,right=(c[1]-b[1])/k;
-      if(left*right>0)next=3*(h+k)/((h+2*k)/left+(2*h+k)/right);
+      const right=(c[1]-b[1])/(c[0]-b[0]);
+      if(d*right>0)next=Math.sign(d)*Math.min(Math.abs(d/h)*(1-.5*f),
+        Math.abs(right)*(1-.5*roundness(b[1],c[1])));
     }
-    segments.push([a,[a[0]+h/3,a[1]+slope*h/3],[b[0]-h/3,b[1]-next*h/3],b]);
+    const seconds=times?(times[i]-times[i-1])/1000:h;
+    const w=shoulder(seconds)/seconds,y=w*(1-.375*f),m=1+f*Math.min(.5,.6*w/(1-2*w));
+    function corner(p,sign,tangent){
+      const s=d?tangent*h/d:0,cross=(w*m-y)/(m-s);
+      const first=Math.min(.5*w,.94*cross),second=w-.6*(w-cross);
+      const at=(x,v)=>[p[0]+sign*h*x,p[1]+sign*d*v];
+      return [p,at(first,s*first),at(second,y-m*(w-second)),at(w,y)];
+    }
+    const left=corner(a,1,slope),right=corner(b,-1,next).reverse();
+    const l=left[3],r=right[0],width=(1-2*w)/3;
+    segments.push(left,[l,[l[0]+h*width,l[1]+d*width*m],[r[0]-h*width,r[1]-d*width*m],r]);
+    if(c||!live)segments.push(right);
     slope=next;
   }
   return segments;
 }
 
 export function trafficSeries(samples, direction, x, y, bottom, live=false) {
-  const runs=[];let run=[];
+  const runs=[],times=[];let run=[],time=[];
   for(const sample of samples){
-    if((sample.startsNewSegment||!sample.placeholder&&sample[direction]==null)&&run.length){runs.push(run);run=[];}
-    if(!sample.placeholder&&sample[direction]!=null)run.push([x(sample.time),y(sample[direction])]);
+    if((sample.startsNewSegment||!sample.placeholder&&sample[direction]==null)&&run.length){runs.push(run);times.push(time);run=[];time=[];}
+    if(!sample.placeholder&&sample[direction]!=null){run.push([x(sample.time),y(sample[direction])]);time.push(sample.time);}
   }
-  if(run.length)runs.push(run);
+  if(run.length){runs.push(run);times.push(time);}
   const open=live && runs.at(-1)?.length>1 && samples.at(-1)[direction]!=null;
-  const segments=runs.flatMap(r=>sampleSegments(r,open && r===runs.at(-1)));
-  if(open)runs.at(-1).pop();
+  const segments=runs.flatMap((r,i)=>sampleSegments(r,open && r===runs.at(-1),times[i]));
   const points=runs.flat();
   const dots=runs.filter(run=>run.length===1).map(([p])=>`M${p.join(",")}l0,0`).join("");
   const path = trafficCurve(points, segments)+dots;
@@ -258,9 +275,9 @@ export class ChartSamplingClock {
     const period=Math.max(1,(last.intervalSeconds??interval)*1000);
     const wasLive=this.live;
     this.live=age<=Math.max(1.5*period,period+1000);
-    if(this.live&&(samples.length<=2||last.startsNewSegment||samples.at(-2).startsNewSegment)){
+    if(this.live&&(samples.length===1||last.startsNewSegment)){
       this.initialized=false;
-      return last.startsNewSegment||samples.length===1?last.time:samples.at(-2).time;
+      return last.time;
     }
     let phase=Infinity;
     for(let i=samples.length-1;i>=Math.max(0,samples.length-8);i--){
@@ -268,19 +285,20 @@ export class ChartSamplingClock {
       phase=Math.min(phase,s.time-(s.receivedTime??s.time));
       if(s.startsNewSegment)break;
     }
-    const startup=this.live&&(samples.length===3||samples.at(-3).startsNewSegment);
-    let target=wall+phase-2*period-Math.min(800,period*.16);
+    const startup=this.live&&(samples.length===2||samples.at(-2).startsNewSegment);
+    const delay=Math.max(1000,Math.min(60000,period))+2000;
+    let target=wall+phase-delay;
     if(startup){
-      const width=samples.at(-2).time-samples.at(-3).time;
-      target=samples.at(-3).time+Math.max(0,age)*width/(period+Math.min(800,period*.16));
+      const width=last.time-samples.at(-2).time;
+      target=last.time-width+Math.max(0,age)*Math.max(.1,(2*period-delay)/period);
     }
-    if(!this.initialized||elapsed>1000||period!==this.period||(!wasLive&&this.live)||startup){
+    if(!this.initialized||elapsed>1000||Math.abs(period-this.period)>.2*this.period||(!wasLive&&this.live)||startup){
       this.position=target;
     }else if(elapsed>0){
       this.position+=elapsed;
       this.position+=Math.max(-elapsed*.02,Math.min(elapsed*.02,target-this.position));
     }
-    if(this.live)this.position=Math.min(this.position,samples.at(-2).time);
+    if(this.live)this.position=Math.min(this.position,last.time-1000*shoulder((last.time-samples.at(-2).time)/1000));
     this.initialized=true;
     this.period=period;
     return this.position;

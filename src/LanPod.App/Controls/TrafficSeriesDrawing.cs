@@ -68,7 +68,6 @@ internal sealed class TrafficSeriesDrawing
         var open = live && _runs.Length > 0 && _runs[^1].Length > 1 &&
             _runs[^1][^1].X == (samples[^1].Timestamp - origin).TotalSeconds;
         _currentSegments = _runs.SelectMany(run => SampleCurve.Build(run, open && run == _runs[^1])).ToArray();
-        if (open) _runs[^1] = _runs[^1][..^1];
         _points = _runs.SelectMany(run => run).ToArray();
         _geometryDirty = true;
     }
@@ -77,10 +76,11 @@ internal sealed class TrafficSeriesDrawing
     {
         var first = 0;
         while (first < _currentSegments.Length && _currentSegments[first].End.X < _visibleStart) first++;
-        first = Math.Max(0, first - 2);
+        // Two complete intervals on either side keep rounded caps outside the clip.
+        first = Math.Max(0, first - 6);
         var last = first;
         while (last < _currentSegments.Length && _currentSegments[last].Start.X <= _visibleEnd) last++;
-        last = Math.Min(_currentSegments.Length, last + 3);
+        last = Math.Min(_currentSegments.Length, last + 6);
         if (!_geometryDirty && first == _firstDrawn && last == _lastDrawn) return;
         _geometryDirty = false; _firstDrawn = first; _lastDrawn = last;
         var visibleSegments = _currentSegments.AsSpan(first, last - first);

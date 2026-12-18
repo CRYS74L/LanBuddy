@@ -24,14 +24,14 @@ internal sealed class ChartSamplingClock
         var age = wall - ((last.ReceivedAt ?? last.Timestamp) - DateTimeOffset.UnixEpoch).TotalSeconds;
         var wasLive = Live;
         Live = age <= Math.Max(1.5 * period, period + 1);
-        if (Live && (samples.Count <= 2 || last.StartsNewSegment || samples[^2].StartsNewSegment))
+        if (Live && (samples.Count == 1 || last.StartsNewSegment))
         {
             _initialized = false;
-            return last.StartsNewSegment || samples.Count == 1 ? last.Timestamp : samples[^2].Timestamp;
+            return last.Timestamp;
         }
 
-        // One period covers the wait for another measurement, the other
-        // protects the unconfirmed tangent. Account for observed arrival jitter.
+        // One detected period plus the original polling allowance. Only
+        // the final shoulder is pending, never an entire extra period.
         var phase = double.PositiveInfinity;
         for (var i = samples.Count - 1; i >= Math.Max(0, samples.Count - 8); i--)
         {
@@ -39,18 +39,16 @@ internal sealed class ChartSamplingClock
             phase = Math.Min(phase, (s.Timestamp - (s.ReceivedAt ?? s.Timestamp)).TotalSeconds);
             if (s.StartsNewSegment) break;
         }
-        var reserve = Math.Min(.8, period * .16);
-        var target = wall + phase - 2 * period - reserve;
+        var delay = Math.Clamp(period, 1, 60) + 2;
+        var target = wall + phase - delay;
         var at = (last.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds;
-        var startup = Live && (samples.Count == 3 || samples.Count > 3 && samples[^3].StartsNewSegment);
+        var startup = Live && (samples.Count == 2 || samples[^2].StartsNewSegment);
         if (startup)
         {
-            // The first complete interval has no earlier history to scroll in.
-            var width = (samples[^2].Timestamp - samples[^3].Timestamp).TotalSeconds;
-            target = (samples[^3].Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds +
-                Math.Max(0, age) * width / (period + reserve);
+            var width = (last.Timestamp - samples[^2].Timestamp).TotalSeconds;
+            target = at - width + Math.Max(0, age) * Math.Max(.1, (2 * period - delay) / period);
         }
-        if (!_initialized || elapsed > 1 || period != _period || !wasLive && Live || startup)
+        if (!_initialized || elapsed > 1 || Math.Abs(period - _period) > .2 * _period || !wasLive && Live || startup)
             _position = target;
         else if (elapsed > 0)
         {
@@ -59,7 +57,7 @@ internal sealed class ChartSamplingClock
         }
         if (Live)
         {
-            var frontier = (samples[^2].Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds;
+            var frontier = at - SampleCurve.Shoulder((last.Timestamp - samples[^2].Timestamp).TotalSeconds);
             _position = Math.Min(_position, frontier);
         }
         _initialized = true;

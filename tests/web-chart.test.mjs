@@ -28,7 +28,7 @@ test("missing batches split both line and area without creating a false bridge",
  assert.equal((series.path.match(/M/g)||[]).length,2);
  assert.equal((series.area.match(/Z/g)||[]).length,2);
  assert.equal(chartFunctions.trafficCurveBounds(series.points,series.segments,10,20),null);
- assert.equal(series.segments.length,2);
+ assert.equal(series.segments.length,6);
 });
 
 test("a series ends at its last measurement without a horizontal extrapolation",()=>{
@@ -192,24 +192,12 @@ test("series connects real samples across placeholders without generating zero p
     { time: 1000, upload: null, download: null, placeholder: true },
     { time: 9000, upload: 20, download: 30 },
   ];
-  assert.deepEqual(
-    chartFunctions.trafficSeries(
-      samples,
-      "upload",
-      (t) => t / 100,
-      (v) => 40 - v,
-      50,
-    ),
-    {
-      path: "M0,30C30,30 60,20 90,20",
-      area: "M0,30C30,30 60,20 90,20L90,50L0,50Z",
-      points: [
-        [0, 30],
-        [90, 20],
-      ],
-      segments: [[[0,30],[30,30],[60,20],[90,20]]],
-    },
-  );
+  const up=chartFunctions.trafficSeries(samples,"upload",t=>t/100,v=>40-v,50);
+  assert.deepEqual(up.points,[[0,30],[90,20]]);
+  assert.equal(up.segments.length,3);
+  assert.ok(up.path.startsWith("M0,30C") && up.path.endsWith(" 90,20"));
+  assert.equal(up.area,up.path+"L90,50L0,50Z");
+  assert.ok(up.segments.flat().every(([x,y])=>x>=0&&x<=90&&y>=20&&y<=30));
   assert.deepEqual(
     chartFunctions.trafficSeries(
       samples,
@@ -256,7 +244,7 @@ test("tooltip tries native right 12px then left 12px and stays within narrow bou
 test("traffic curve passes through every sample and preserves interior segments", () => {
   const wave=trafficCurve([[0,10],[10,0],[20,10]]);
   assert.ok(wave.startsWith("M0,10") && wave.includes(" 10,0C") && wave.endsWith(" 20,10"));
-  assert.equal(wave.split("C").length,3);
+  assert.equal(wave.split("C").length,7);
   assert.equal(trafficCurve([[5, 8]]), "");
 });
 test("small real traffic stays visible, empty history has a safe scale", () => {
@@ -290,7 +278,8 @@ test("session duration uses both endpoints and handles long sessions", () => {
 test("appending a spike preserves interior segments and curves stay bounded", () => {
  const points = [[0, 0], [9, 30], [21, 0]];
  assert.equal(trafficCurve([...points, [27, 90]]).split("C")[1], trafficCurve(points).split("C")[1]);
- const knots = points;
+ const knots = [points[0],...chartFunctions.sampleSegments(points).map(s=>s[3])];
+ assert.deepEqual(knots.filter((_,i)=>i%3===0),points);
  const commands = trafficCurve(points).split("C").slice(1);
  commands.forEach((command, i) => {
   const v = command.trim().split(/[ ,]+/).map(Number), a = knots[i], b = knots[i+1];
@@ -333,9 +322,9 @@ test("appending samples never moves the previous terminal controls or knots",()=
  const appended=[...initial,{time:15000,upload:5}];
  const middle=draw(appended),end=draw([...appended,{time:20000,upload:200}]);
  assert.ok(middle.path.startsWith(start.path) && end.path.startsWith(middle.path));
- assert.deepEqual(middle.points,initial.map(p=>[p.time/1000,-p.upload]));
- for(const curve of [start,middle,end])assert.deepEqual(curve.segments.map(s=>s[3]),curve.points.slice(1));
- assert.deepEqual(end.segments,chartFunctions.sampleSegments([...end.points,[20,-200]],true));
+ assert.deepEqual(middle.points,appended.map(p=>[p.time/1000,-p.upload]));
+ for(const curve of [start,middle,end])assert.deepEqual(curve.segments.filter((_,i)=>i%3===2).map(s=>s[3]),curve.points.slice(1,-1));
+ assert.deepEqual(end.segments,chartFunctions.sampleSegments(end.points,true));
  // Pruning the history's origin must not drag retained controls through time.
  const shifted=chartFunctions.trafficSeries(appended.slice(1),"upload",t=>(t-5000)/1000,v=>-v,0);
  assert.ok(shifted.segments.every(s=>s.slice(1,3).every(c=>c[0]>=s[0][0]&&c[0]<=s[3][0])));
@@ -379,7 +368,7 @@ test("multi-step peaks, valleys and alternating waves retain symmetry at subpixe
     const data=values.map((download,i)=>({time:i*250,download}));
     const draw=(x,y)=>chartFunctions.trafficSeries(data,"download",t=>x*t/1000,v=>v*y,0);
     const {segments,points}=draw(.1,.001);
-    assert.equal(segments.length,values.length-1);
+    assert.equal(segments.length,3*(values.length-1));
     const large=draw(20,10000);
     large.segments.forEach((s,i)=>s.forEach(([x,y],j)=>{
       assert.ok(Math.abs(segments[i][j][0]-x/200)<1e-10);

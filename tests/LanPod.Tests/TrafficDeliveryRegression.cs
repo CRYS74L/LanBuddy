@@ -144,9 +144,9 @@ internal static class TrafficDeliveryRegression
                         var chartOrigin = (DateTimeOffset)typeof(TrafficChart).GetField("_sampleOrigin", Private)!.GetValue(chart)!;
                         var endpoint = segments[^1].End;
                         var previous = source[^2];
-                        Require(endpoint.X == (previous.Timestamp - chartOrigin).TotalSeconds &&
-                            endpoint.Y == -previous.DownloadBytesPerSecond / 1024d,
-                            "The newest point must fix the preceding knot without drawing an unconfirmed slope.");
+                        Require(Math.Abs(endpoint.X - (latest.Timestamp - chartOrigin).TotalSeconds + 1.5) < .00001 &&
+                            segments[^2].Start.Y == -previous.DownloadBytesPerSecond / 1024d,
+                            "The completed curve must include the preceding measurement and stop before the pending turn.");
                         var transform = (MatrixTransform)typeof(TrafficChart).GetField("_plotTransform", Private)!.GetValue(chart)!;
                         var lead = transform.Transform(endpoint).X - (chart.ActualWidth - 16);
                         minimumLead = Math.Min(minimumLead, lead);

@@ -4,33 +4,65 @@ namespace LanPod.Controls;
 
 internal static class SampleCurve
 {
-    // The weighted harmonic slope is shared by both sides of a knot.
-    // Only flat intervals and genuine extrema need a horizontal interior tangent.
+    // The two shoulders are reflections of the same construction. Only the
+    // last shoulder depends on the next measurement. Bound its duration so it
+    // fits inside the existing two-second polling allowance even on slow routers.
+    internal static double Shoulder(double seconds) => Math.Min(seconds / 3, 1.5);
+
+    private static double Roundness(double a, double b)
+    {
+        var sum = Math.Abs(a) + Math.Abs(b);
+        var t = sum == 0 ? 0 : Math.Min(1, 1.6 * Math.Abs(b - a) / sum);
+        return .3 + .7 * t * t * (3 - 2 * t);
+    }
+
     internal static EChartsCurve.Segment[] Build(IReadOnlyList<Point> points, bool live = false)
     {
-        // A segment becomes immutable as soon as both knot slopes are known.
-        // Keep the newest point as lookahead until the next measurement.
-        var count = Math.Max(0, points.Count - (live ? 2 : 1));
-        var segments = new EChartsCurve.Segment[count];
+        if (points.Count < 2) return [];
+        var segments = new EChartsCurve.Segment[3 * (points.Count - 1) - (live ? 1 : 0)];
         var slope = 0d;
-        for (var i = 1; i <= count; i++)
+        for (var i = 1; i < points.Count; i++)
         {
             var a = points[i - 1]; var b = points[i];
-            var h = b.X - a.X;
-            var nextSlope = 0d;
+            var h = b.X - a.X; var d = b.Y - a.Y;
+            var f = Roundness(a.Y, b.Y);
+            var next = 0d;
             if (i + 1 < points.Count)
             {
                 var c = points[i + 1];
-                var k = c.X - b.X;
-                var left = (b.Y - a.Y) / h; var right = (c.Y - b.Y) / k;
-                if (left * right > 0)
-                    nextSlope = 3 * (h + k) / ((h + 2 * k) / left + (2 * h + k) / right);
+                var right = (c.Y - b.Y) / (c.X - b.X);
+                if (d * right > 0)
+                    next = Math.CopySign(Math.Min(Math.Abs(d / h) * (1 - .5 * f),
+                        Math.Abs(right) * (1 - .5 * Roundness(b.Y, c.Y))), d);
             }
-            // Linear time parameter: the second derivative is affine, so
-            // a measured interval can have at most one inflection.
-            segments[i - 1] = new(a, new(a.X + h / 3, a.Y + slope * h / 3),
-                new(b.X - h / 3, b.Y - nextSlope * h / 3), b);
-            slope = nextSlope;
+
+            // Work in normalized time and rate. The central cubic joins the
+            // shoulders tangentially and has just one change of curvature.
+            var w = Shoulder(h) / h;
+            var y = w * (1 - .375 * f);
+            var m = 1 + f * Math.Min(.5, .6 * w / (1 - 2 * w));
+            EChartsCurve.Segment Corner(Point p, int sign, double tangent)
+            {
+                var s = d == 0 ? 0 : tangent * h / d;
+                // Keep the control polygon convex by placing both handles
+                // between their endpoint and the intersection of the tangents.
+                var cross = (w * m - y) / (m - s);
+                var first = Math.Min(.5 * w, .94 * cross);
+                var second = w - .6 * (w - cross);
+                Point At(double x, double v) => new(p.X + sign * h * x, p.Y + sign * d * v);
+                return new(p, At(first, s * first), At(second, y - m * (w - second)), At(w, y));
+            }
+            var left = Corner(a, 1, slope);
+            var rightCorner = Corner(b, -1, next);
+            var width = (1 - 2 * w) / 3;
+            var index = 3 * (i - 1);
+            segments[index] = left;
+            segments[index + 1] = new(left.End,
+                new(left.End.X + h * width, left.End.Y + d * width * m),
+                new(rightCorner.End.X - h * width, rightCorner.End.Y - d * width * m), rightCorner.End);
+            if (index + 2 < segments.Length)
+                segments[index + 2] = new(rightCorner.End, rightCorner.Second, rightCorner.First, b);
+            slope = next;
         }
         return segments;
     }

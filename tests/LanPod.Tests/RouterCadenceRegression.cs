@@ -9,8 +9,7 @@ internal static class RouterCadenceRegression
         var segments = LanPod.Controls.SampleCurve.Build(points);
         double Value(int i, double t)
         {
-            var s=segments[i]; var u=1-t;
-            return u*u*u*s.Start.Y+3*u*u*t*s.First.Y+3*u*t*t*s.Second.Y+t*t*t*s.End.Y;
+            return LanPod.Controls.SampleCurve.ValueAt(points, segments, (i+t)*5);
         }
         for(var i=0;i<=100;i++)
         {
@@ -18,7 +17,7 @@ internal static class RouterCadenceRegression
             Require(Math.Abs(Value(0,t)-Value(1,1-t)) < 1e-9, "Equal-time 0,30,0 curve is asymmetric.");
             Require(Value(0,t)>=0 && Value(0,t)<=30, "Curve overshot measured values.");
         }
-        Require(segments[0].Second.Y==30 && segments[1].First.Y==30, "Peak does not have a continuous tangent.");
+        Require(segments[2].Second.Y==30 && segments[3].First.Y==30, "Peak does not have a continuous tangent.");
         var timeline = new LanPod.Controls.ChartTimeline();
         timeline.Observe(10, 5, 100);
         Require(timeline.Read(100) == 10 && timeline.Read(102.5) == 12.5 && timeline.Read(106) == 16,

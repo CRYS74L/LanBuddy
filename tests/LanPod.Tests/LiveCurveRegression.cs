@@ -26,7 +26,7 @@ internal static class LiveCurveRegression
         {
             var wave = values.Select((v,i) => new Point(i * .25, v)).ToArray();
             var parts = SampleCurve.Build(wave);
-            Require(parts.Length == values.Length - 1, "Subpixel intervals disappeared.");
+            Require(parts.Length == 3*(values.Length - 1), "Subpixel intervals disappeared.");
             for (var j = 1; j < parts.Length; j++)
             {
                 var a = parts[j - 1]; var b = parts[j];
@@ -75,7 +75,7 @@ internal static class LiveCurveRegression
             series.SetSamples(samples, chartOrigin, true);
             series.VisibleBounds(end - 60, end);
             var drawn = (EChartsCurve.Segment[])typeof(TrafficSeriesDrawing).GetField("_drawnSegments", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(series)!;
-            if (drawn.Length > 0) Require(drawn[^1].End == points[^2], "Stroke extended beyond the latest measured knot.");
+            if (drawn.Length > 0) Require(drawn[^1].End.X == points[^1].X - 1.5, "Stroke extended beyond the latest measured knot.");
             var actual = (EChartsCurve.Segment[])typeof(TrafficSeriesDrawing).GetField("_currentSegments", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(series)!;
             if (previous.Length > 0)
             {
@@ -97,7 +97,7 @@ internal static class LiveCurveRegression
                 foreach (var p in new[] { segment.First, segment.Second })
                     Require(p.Y >= Math.Min(segment.Start.Y, segment.End.Y) - 1e-8 && p.Y <= Math.Max(segment.Start.Y, segment.End.Y) + 1e-8,
                         "The unseen suffix overshot its measured endpoints.");
-                Require(actual.Length == points.Length - 2, "A sampling interval was split into a seam.");
+                Require(actual.Length == 3*(points.Length - 1)-1, "A sampling interval was split into a seam.");
                 var expected = SampleCurve.Build(points, true);
                 for (var j = 0; j < actual.Length; j++)
                 foreach (var pair in new[] { (actual[j].First, expected[j].First), (actual[j].Second, expected[j].Second) })
@@ -129,8 +129,8 @@ internal static class LiveCurveRegression
                 timeline.Observe(wall, period, wall);
                 var latest = samples[^1]; var at = (latest.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds;
                 var end = (sampling.Read(samples, timeline.Read(wall), wall, period) - DateTimeOffset.UnixEpoch).TotalSeconds;
-                var frontier = at - period;
-                Require(sampling.Live && end <= frontier + 1e-7 && end >= frontier - 1.4 * period,
+                var frontier = at - Math.Min(period / 3, 1.5);
+                Require(sampling.Live && end <= frontier + 1e-7 && end >= at - period - 2.8,
                     "Playback ran beyond the confirmed curve or accumulated delay.");
                 minimumCoverage = Math.Min(minimumCoverage, frontier - end);
                 if (previous is { } old) Require(end - old is >= .09799 and <= .10201, "The visible window paused or jumped.");

@@ -27,7 +27,9 @@ test("a buffered peak changes the Y axis only as its visible rise enters the vie
   assert.ok(entering.max > 10_000 && entering.max < 200_000,
     `The partially visible rise should control the scale, got ${entering.max}`);
   const nearPeak = trafficViewportScale(samples, 1, 9000);
-  assert.ok(nearPeak.max > entering.max && nearPeak.max < 1_000_000);
+  // Mirror positions add to the two endpoint bounds, including 10% axis padding.
+  assert.ok(Math.abs(nearPeak.max + entering.max - (1_099_990 + 100)) < .001);
+  assert.ok(nearPeak.max > entering.max && nearPeak.max < 1_099_990);
   assert.equal(trafficViewportScale(samples, 1, 10000).max, 1_099_990);
 });
 
@@ -52,7 +54,7 @@ test("streaming keeps complete Bezier cubics and settled history stable without 
     const start=frame(),middle=frame(),curve=frame();
     if(previous?.segments.length)assert.deepEqual(start.segments.slice(0,previous.segments.length),previous.segments);
     const expected=sampleSegments(source.map(p=>[p.time/1000,-p.download/1024]),true);
-    assert.equal(curve.segments.length,Math.max(0,source.length-2),"A real interval was split into a visible seam");
+    assert.equal(curve.segments.length,Math.max(0,3*(source.length-1)-1),"A real interval was split into a visible seam");
     for(let j=0;j<expected.length;j++)for(let k=0;k<4;k++)for(let c=0;c<2;c++)
       assert.ok(Math.abs(curve.segments[j][k][c]-expected[j][k][c])<1e-9,"Settled geometry differs from the time-domain curve");
     if(previous?.segments.length){
@@ -77,14 +79,14 @@ test("appending and scaling preserve all previous intervals from the first frame
   const original=draw(1);
   const scaled=draw(800);
   scaled.segments.forEach((s,i)=>s.forEach(([x,y],j)=>{
-    assert.equal(x,original.segments[i][j][0]);
+    assert.ok(Math.abs(x-original.segments[i][j][0])<1e-10);
     assert.ok(Math.abs(y/800-original.segments[i][j][1])<1e-9);
   }));
   samples.push({time:15000,download:1200});
   const start=draw(1),end=draw(1);
   assert.equal(start.path,end.path);
-  assert.equal(start.segments.length,2);assert.equal(end.segments.length,2);
-  assert.deepEqual(end.segments.slice(0,-1),original.segments);
+  assert.equal(start.segments.length,8);assert.equal(end.segments.length,8);
+  assert.deepEqual(end.segments.slice(0,-3),original.segments);
 });
 
 test("viewport shares the sampling phase so a four-second coordinate offset cannot create a right-edge gap",()=>{
@@ -96,9 +98,22 @@ test("viewport shares the sampling phase so a four-second coordinate offset cann
       const wall=970+tick;
       source.observe(wall,5,tick);
       const end=sampling.read(points,source.read(tick)*1000,tick*1000,5)/1000;
-      assert.ok(end<=965+phase+1e-8 && end>=959+phase-1e-8);
+      assert.ok(Math.abs(end-wall-phase+7)<1e-7 && end<=968.5+phase);
       assert.ok(sampling.live);
     }
+  }
+});
+
+test("refining the initial period from 4.75 to 5 seconds never resets playback",()=>{
+  const clock=new ChartSamplingClock();
+  const samples=[0,4750,9500,14250].map(time=>({time,receivedTime:time,intervalSeconds:4.75}));
+  let previous;
+  for(let tick=0;tick<9500;tick+=10){
+    if(tick===5000)samples.push({time:19250,receivedTime:19250,intervalSeconds:5});
+    const end=clock.read(samples,14250+tick,tick,5);
+    if(previous!==undefined)assert.ok(Math.abs(end-previous-10)<.201);
+    assert.ok(end<=samples.at(-1).time-1500);
+    previous=end;
   }
 });
 
@@ -116,8 +131,8 @@ test("slow cadence drift and polling jitter stay covered without pausing, retimi
       source.observe(wall,period,wall);
       const latest=points.at(-1);
       const end=sampling.read(points,source.read(wall)*1000,wall*1000,period)/1000;
-      const coverage=latest.time/1000-period-end;
-      assert.ok(sampling.live && coverage>=-1e-8 && coverage<1.4*period);
+      const coverage=latest.time/1000-Math.min(period/3,1.5)-end;
+      assert.ok(sampling.live && coverage>=-1e-8 && end>=latest.time/1000-period-2.8);
       minCoverage=Math.min(minCoverage,coverage);
       if(previousEnd!==null)assert.ok(end-previousEnd>=.09799&&end-previousEnd<=.10201,"Playback paused or jumped");
       previousEnd=end;
