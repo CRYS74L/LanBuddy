@@ -22,6 +22,19 @@ internal static class LiveCurveRegression
     private static void Verify()
     {
         VerifySamplingClock();
+        // Compare the entire flank against an unsplit cubic, including both joins.
+        foreach (var period in new[] { .25, 2.5, 5, 10, 20 })
+        {
+            var peak = new[] { new Point(0, 0), new Point(period, 100), new Point(2 * period, 0) };
+            var shapeParts = SampleCurve.Build(peak);
+            for (var j = 0; j <= 200; j++)
+            {
+                var u = j / 200d;
+                var x = period * (1.35 * u * (1 - u) * (1 - 2 * u) + u * u * (3 - 2 * u));
+                Require(Math.Abs(SampleCurve.ValueAt(peak, shapeParts, x) - 100 * u * u * (3 - 2 * u)) < 1e-6,
+                    "A join distorted the bell-shaped peak.");
+            }
+        }
         var shape = new[] { 0, 4, 13, 5, 0, 8, 0 };
         var baseWave = SampleCurve.Build(shape.Select((y, i) => new Point(i * 5, y)).ToArray());
         var raised = SampleCurve.Build(shape.Select((y, i) => new Point(i * 5, 500 + y)).ToArray());

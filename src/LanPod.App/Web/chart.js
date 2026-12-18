@@ -184,26 +184,40 @@ export function prepareTrafficData(samples) {
 }
 // Match SampleCurve.Build in time/rate space, independent of screen size.
 const shoulder=seconds=>Math.min(seconds/3,1.5);
+// de Casteljau subdivision of the same symmetric cubic as SampleCurve.Profile.
+function arcProfile(seconds){
+  const handle=.45,w=shoulder(seconds)/seconds;
+  let lo=0,hi=.5;
+  for(let j=0;j<40;j++){
+    const t=(lo+hi)/2;
+    const x=3*handle*t*(1-t)*(1-2*t)+t*t*(3-2*t);
+    if(x<w)lo=t;else hi=t;
+  }
+  const u=(lo+hi)/2,y=u*u*(3-2*u),a=handle*u,b=2*a+(1-3*handle)*u*u;
+  const m=(y-u*u)/(w-b),cross=w-y/m;
+  return {w,y,m,firstRatio:a/cross,secondRatio:(w-b)/(w-cross),width:(w-b)*(1-2*u)/u};
+}
 export function sampleSegments(points,live=false,times=null) {
   const segments=[];
-  let slope=0;
+  const span=i=>times?(times[i]-times[i-1])/1000:points[i][0]-points[i-1][0];
+  let slope=0,profile=points.length>1?arcProfile(span(1)):null;
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i],c=points[i+1],h=b[0]-a[0],d=b[1]-a[1];
+    const {w,y,m,firstRatio,secondRatio,width}=profile;
     let next=0;
     if(c){
       const right=(c[1]-b[1])/(c[0]-b[0]);
-      if(d*right>0)next=Math.sign(d)*.64*Math.min(Math.abs(d/h),Math.abs(right));
+      if(span(i+1)!==span(i))profile=arcProfile(span(i+1));
+      if(d*right>0)next=Math.sign(d)*.92*Math.min(Math.abs(d/h)*y/w,Math.abs(right)*profile.y/profile.w);
     }
-    const seconds=times?(times[i]-times[i-1])/1000:h;
-    const w=shoulder(seconds)/seconds,y=.73*w,m=1+.52*w/(1-2*w);
     function corner(p,sign,tangent){
       const s=d?tangent*h/d:0,cross=(w*m-y)/(m-s);
-      const first=.72*cross,second=w-.89*(w-cross);
+      const first=firstRatio*cross,second=w-secondRatio*(w-cross);
       const at=(x,v)=>[p[0]+sign*h*x,p[1]+sign*d*v];
       return [p,at(first,s*first),at(second,y-m*(w-second)),at(w,y)];
     }
     const left=corner(a,1,slope),right=corner(b,-1,next).reverse();
-    const l=left[3],r=right[0],width=(1-2*w)/3;
+    const l=left[3],r=right[0];
     segments.push(left,[l,[l[0]+h*width,l[1]+d*width*m],[r[0]-h*width,r[1]-d*width*m],r]);
     if(c||!live)segments.push(right);
     slope=next;

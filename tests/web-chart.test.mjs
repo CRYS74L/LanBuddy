@@ -418,3 +418,15 @@ test("a high baseline cannot turn a rounded peak into a sharp corner",()=>{
   const near=chartFunctions.trafficCurveValue([],raised,10.25);
   assert.ok(near>513-8*.03 && near<513);
 });
+
+test("isolated peaks follow one unbroken cubic through both shoulder joins",()=>{
+  for(const period of [.25,2.5,5,10,20]){
+    const points=[[0,0],[period,100],[period*2,0]];
+    const segments=chartFunctions.sampleSegments(points);
+    for(let j=0;j<=200;j++){
+      const t=j/200,y=t*t*(3-2*t),x=period*(1.35*t*(1-t)*(1-2*t)+y);
+      for(const time of [x,period*2-x])
+        assert.ok(Math.abs(chartFunctions.trafficCurveValue(points,segments,time)-100*y)<1e-6);
+    }
+  }
+});

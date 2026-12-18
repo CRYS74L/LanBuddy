@@ -158,6 +158,11 @@ internal static class ChartTimelineRegression
                 chart.Samples = high.Select((v,i) => new TrafficSample(liveAt.AddSeconds(5*(i-high.Length+1)),v*1024,low[i]*1024)).ToArray();
                 Pump(300);
                 Capture(chart, "raised-baseline");
+                chart.DeviceKey = "bell";
+                var peaks = new long[] { 2, 2, 1, 3, 24, 1, 5, 10, 1, 0, 136, 7, 2, 1, 3 };
+                chart.Samples = peaks.Select((v,i) => new TrafficSample(liveAt.AddSeconds(5*(i-peaks.Length+1)),0,v*1024)).ToArray();
+                Pump(300);
+                Capture(chart, "bell");
                 chart.GridBrush = Brushes.Transparent;
                 chart.DownloadBrush = Brushes.Lime;
                 chart.DeviceKey = "sampling-interruption";
