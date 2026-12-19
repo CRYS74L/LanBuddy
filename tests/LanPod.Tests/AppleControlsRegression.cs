@@ -898,12 +898,12 @@ var iconLeft = window.ShellAppIcon.TranslatePoint(new Point(),window.SidebarExpa
                     var neutral=((SolidColorBrush)window.FindResource(key)).Color;
                     Check(neutral.R==neutral.G && neutral.G==neutral.B,$"深色 {key} 不带蓝色底调: {neutral}");
                 }
-                foreach (var (key, expected) in new[] { ("MicaCardBrush", "#FF2C2C2D"), ("TimelineItemBrush", "#FF3A3A3C"),
-                    ("TimelineDurationBrush", "#FF48484A"), ("SegmentTrackBrush", "#FF2C2C2D"), ("SegmentSelectionBrush", "#FF3E3E41") })
-                    Check(((SolidColorBrush)window.FindResource(key)).Color.ToString() == expected, $"深色 {key} 与网页层级一致");
+                foreach (var (key, expected) in new[] { ("MicaCardBrush", "#A4242424"), ("TimelineItemBrush", "#B03A3A3C"),
+                    ("TimelineDurationBrush", "#B048484A"), ("SegmentTrackBrush", "#B8232323"), ("SegmentSelectionBrush", "#CC3E3E3E") })
+                    Check(((SolidColorBrush)window.FindResource(key)).Color.ToString() == expected, $"深色 {key} 保持桌面半透明层级");
                 var duration=((SolidColorBrush)window.FindResource("TimelineDurationBrush")).Color;
                 var segment=((SolidColorBrush)window.FindResource("SegmentTrackBrush")).Color;
-                Check(Math.Max(duration.R,Math.Max(duration.G,duration.B))<=75 && segment.R == 44 && segment.R < duration.R,"深色填充不再使用大片中灰");
+                Check(Math.Max(duration.R,Math.Max(duration.G,duration.B))<=75 && segment.R == 35 && segment.R < duration.R,"深色填充不再使用大片中灰");
             }
             window.SidebarRailSettingsButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));Pump(350);
             foreach(var pair in new[]{(window.RouterAddressLabel,window.RouterAddressBox),(window.LanAccessLabel,window.LanAddressBox)})

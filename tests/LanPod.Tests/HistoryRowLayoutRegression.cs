@@ -213,8 +213,29 @@ internal static class HistoryRowLayoutRegression
         var pixels = new byte[480 * 240 * 4];
         image.CopyPixels(pixels, 480 * 4, 0);
         int Red(int x, int y) => pixels[(y * 480 + x) * 4 + 2];
-        Require(Red(200, 60) == (dark ? 44 : 247) && Red(140, 190) == (dark ? 62 : 255) &&
-                Red(320, 190) == (dark ? 44 : 233), "Card, track or selection fill differs from the web palette.");
+        // Render the same controls over two different backdrops. The foreground
+        // must follow the desktop alpha, including a selection over its track.
+        static int Blend(int bottom, int top, int alpha) =>
+            (int)Math.Round((bottom * (255 - alpha) + top * alpha) / 255d);
+        void VerifyBlend(int background)
+        {
+            int face = dark ? Blend(background, 36, 0xA4) : Blend(background, 255, 0x70);
+            int track = dark ? Blend(background, 35, 0xB8) : Blend(background, 0, 0x08);
+            int selected = dark ? Blend(track, 62, 0xCC) : Blend(track, 255, 0xEE);
+            Require(Math.Abs(Red(200, 60) - face) <= 1 && Math.Abs(Red(320, 190) - track) <= 1 &&
+                    Math.Abs(Red(140, 190) - selected) <= 2, $"Desktop material lost transparency in {mode}.");
+        }
+        VerifyBlend(backdrop.R);
+        var original = Red(200, 60);
+        var alternate = dark ? Colors.White : Colors.Black;
+        canvas.Background = new SolidColorBrush(alternate);
+        canvas.UpdateLayout();
+        var comparison = new RenderTargetBitmap(480, 240, 96, 96, PixelFormats.Pbgra32);
+        comparison.Render(canvas);
+        comparison.CopyPixels(pixels, 480 * 4, 0);
+        VerifyBlend(alternate.R);
+        Require(Math.Abs(Red(200, 60) - original) > 60, "The card must transmit the backdrop.");
+        image.CopyPixels(pixels, 480 * 4, 0);
         Require(Red(200, 128) < Red(200, 135) && Red(200, 135) < backdrop.R && Red(200, 149) == backdrop.R,
             "Shadow must decay to the original backdrop.");
         for (int y = 128; y < 150; y++)

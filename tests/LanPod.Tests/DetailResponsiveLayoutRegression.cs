@@ -121,8 +121,8 @@ internal static class DetailResponsiveLayoutRegression
     private static void VerifyCardPalette(MainWindow window, string mode)
     {
         bool dark = mode == ThemeService.DarkMode;
-        var outer = dark ? Color.FromRgb(44,44,45) : Color.FromRgb(247,247,250);
-        var inner = dark ? Color.FromRgb(58,58,60) : Color.FromRgb(252,252,253);
+        var outer = dark ? Color.FromArgb(0xA4,36,36,36) : Color.FromArgb(0x70,255,255,255);
+        var inner = dark ? Color.FromArgb(0xC0,58,58,60) : Color.FromArgb(0x80,255,255,255);
         var text = ((SolidColorBrush)window.FindResource("TextBrush")).Color;
         var plot = (Border)VisualTreeHelper.GetParent(Descendants<TrafficChart>(window.TrafficSummaryCard).Single());
         var metrics = window.TrafficMetricsGrid.Children.OfType<Border>().ToArray();
