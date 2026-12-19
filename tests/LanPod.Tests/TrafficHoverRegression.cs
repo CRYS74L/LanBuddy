@@ -40,7 +40,7 @@ internal static class TrafficHoverRegression
                         var timestamp = (DateTimeOffset?)typeof(TrafficChart).GetField("_hoveredTimestamp", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(chart);
                         Require(timestamp == now.AddSeconds(-30), "The vertical hover column selected a different measured sample.");
                     }
-                    chart.UpdateHover(new Point(x + (chart.ActualWidth - 76) / (range * 60), 73));
+                    chart.UpdateHover(new Point(x + (chart.ActualWidth - TrafficChart.GetPlotLeftInset() - 16) / (range * 60), 73));
                     Require((DateTimeOffset?)typeof(TrafficChart).GetField("_hoveredTimestamp", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(chart) == now.AddSeconds(-30),
                         "Hovering one second beside a five-second sample did not select its actual value.");
                     Pump(30);

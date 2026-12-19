@@ -316,8 +316,8 @@ Check(
     TrafficChart.GetTimeAxisMaximumLabelCount(10) == 8,
     "流量图表时间轴标签数量应与 Clash Verge 的区间策略一致");
 Check(
-    Math.Abs(TrafficChart.GetPlotLeftInset() - 60d) < 0.001,
-    "流量图表左侧绘图区留白应回调到 60 DIP");
+    Math.Abs(TrafficChart.GetPlotLeftInset() - 56d) < 0.001,
+    "流量图表左侧绘图区留白应为 56 DIP");
 Check(
     TrafficChart.FormatRate(0) == "0\u2009KB" &&
     TrafficChart.FormatRate(1) == "0\u2009KB" &&

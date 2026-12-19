@@ -112,7 +112,7 @@ internal static class ChartTimelineRegression
                 var transform = (MatrixTransform)typeof(TrafficChart).GetField("_plotTransform", Private)!.GetValue(chart)!;
                 var origin = (DateTimeOffset)typeof(TrafficChart).GetField("_sampleOrigin", Private)!.GetValue(chart)!;
                 var peak = transform.Transform(new System.Windows.Point((peakAt - origin).TotalSeconds, -900000 / 1024d));
-                Check(peak.X >= 60 && peak.X <= chart.ActualWidth - 16,
+                Check(peak.X >= TrafficChart.GetPlotLeftInset() && peak.X <= chart.ActualWidth - 16,
                     "The live peak reaches the viewport at its displayed time");
                 Check(peak.Y >= 23 && peak.Y <= chart.ActualHeight - 32,
                     "The full peak and its Y scale are visible in the same frame");

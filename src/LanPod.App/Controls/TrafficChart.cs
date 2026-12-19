@@ -538,7 +538,7 @@ public sealed class TrafficChart : FrameworkElement
     internal static int GetTimeAxisMaximumLabelCount(int rangeMinutes) =>
         NormalizeRange(rangeMinutes) == 10 ? 8 : 6;
 
-    internal static double GetPlotLeftInset() => 60d;
+    internal static double GetPlotLeftInset() => 56d;
 
     private static void GetPlotBounds(
         double width,
