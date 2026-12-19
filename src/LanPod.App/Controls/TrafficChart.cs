@@ -776,7 +776,7 @@ public sealed class TrafficChart : FrameworkElement
         boxX = Math.Clamp(frame.TooltipX, left, Math.Max(left, right - boxWidth));
         boxY = frame.TooltipY;
         var box = new Rect(boxX, boxY, boxWidth, boxHeight);
-        CardShadow.Draw(drawingContext, box, 7, isDark ? (byte)54 : (byte)15);
+        CardShadow.Draw(drawingContext, box, 7, isDark ? (byte)54 : (byte)15, VisualTreeHelper.GetDpi(this).DpiScaleX);
         drawingContext.DrawRoundedRectangle(background, null, box, 7, 7);
         var textX = boxX + paddingX;
         var textY = boxY + paddingY;

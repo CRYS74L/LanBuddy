@@ -44,7 +44,7 @@ public sealed class RoundedCardBorder : Border
             var bounds = new Rect(size);
             if (ShadowKind == CardShadowKind.Inset)
                 drawingContext.DrawRoundedRectangle(Background, null, bounds, radius, radius);
-            CardShadow.Draw(drawingContext, bounds, radius, ShadowColor.A, ShadowKind);
+            CardShadow.Draw(drawingContext, bounds, radius, ShadowColor.A, dpi, ShadowKind);
             if (ShadowKind != CardShadowKind.Inset)
                 drawingContext.DrawRoundedRectangle(Background, null, bounds, radius, radius);
             return;

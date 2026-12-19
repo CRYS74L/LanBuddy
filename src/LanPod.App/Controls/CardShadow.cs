@@ -7,10 +7,14 @@ namespace LanPod.Controls;
 /// <summary>Gaussian alpha mask for a CSS-style black box shadow, independent of the child visual.</summary>
 internal static class CardShadow
 {
-    private readonly record struct Shape(int Width, int Height, int Radius, int Blur, byte Alpha, bool Inset);
-    [ThreadStatic] private static Dictionary<Shape, BitmapSource[,]>? _cache;
+    private readonly record struct Shape(int Width, int Height, int Radius, double Blur, byte Alpha, bool Inset, double Scale)
+    {
+        public int Pad => (int)Math.Ceiling(2 * Blur);
+        public int Cap => Radius + Pad;
+    }
+    [ThreadStatic] private static Dictionary<Shape, ImageBrush[,]>? _cache;
 
-    internal static void Draw(DrawingContext dc, Rect box, double radius, byte alpha,
+    internal static void Draw(DrawingContext dc, Rect box, double radius, byte alpha, double dpi,
         CardShadowKind kind = CardShadowKind.Card)
     {
         var (blur, offset) = kind switch
@@ -20,12 +24,12 @@ internal static class CardShadow
             _ => (12, 2)
         };
         var inset = kind == CardShadowKind.Inset;
-        var pad = 2 * blur;
-        // Beyond four standard deviations the straight edges are uniform. Stretch
-        // only that region, keeping the corners and both sides of short pills intact.
-        int r = (int)Math.Round(radius), cap = r + pad;
-        int Limit(double length) => Math.Clamp((int)Math.Round(length), 1, cap * 2 + 2);
-        var shape = new Shape(Limit(box.Width), Limit(box.Height), r, blur, alpha, inset);
+        // Build the mask at display resolution. A stretched two-pixel strip would
+        // turn each shade in the tail into a line spanning the entire card.
+        var key = new Shape(0, 0, (int)Math.Round(radius * dpi), blur * dpi, alpha, inset, dpi);
+        int Limit(double length) => Math.Clamp((int)Math.Round(length * dpi), 1, 2 * key.Cap + 64);
+        var shape = key with { Width = Limit(box.Width), Height = Limit(box.Height) };
+        double pad = shape.Pad / dpi, cap = shape.Cap / dpi;
         var cache = _cache ??= new();
         if (!cache.TryGetValue(shape, out var tiles))
         {
@@ -43,7 +47,7 @@ internal static class CardShadow
             dc.PushClip(outside);
         }
         box.Offset(0, offset);
-        double[] Cuts(double start, double length, int pixels) => pixels <= 2 * cap
+        double[] Cuts(double start, double length, int pixels) => pixels <= 2 * shape.Cap
             ? [start - pad, start + length + pad]
             : [start - pad, start + cap, start + length - cap, start + length + pad];
         var x = Cuts(box.X, box.Width, shape.Width);
@@ -53,15 +57,17 @@ internal static class CardShadow
         for (int i = 0; i < x.Length - 1; i++)
         {
             if (i == 1 && j == 1) continue;
-            dc.DrawImage(tiles[i, j], new Rect(x[i], y[j], x[i + 1] - x[i], y[j + 1] - y[j]));
+            dc.PushTransform(new TranslateTransform(x[i], y[j]));
+            dc.DrawRectangle(tiles[i, j], null, new Rect(0, 0, x[i + 1] - x[i], y[j + 1] - y[j]));
+            dc.Pop();
         }
         dc.Pop();
         dc.Pop();
     }
 
-    private static BitmapSource[,] CreateTiles(Shape shape)
+    private static ImageBrush[,] CreateTiles(Shape shape)
     {
-        int pad = 2 * shape.Blur, cap = shape.Radius + pad;
+        int pad = shape.Pad, cap = shape.Cap;
         int width = shape.Width + 2 * pad, height = shape.Height + 2 * pad;
         double radius = Math.Min(shape.Radius, Math.Min(shape.Width, shape.Height) / 2d);
         double sigma = shape.Blur / 2d;
@@ -91,21 +97,49 @@ internal static class CardShadow
             double value = 0;
             for (int row = Math.Max(pad, y - pad); row <= Math.Min(height - pad - 1, y + pad); row++)
                 value += horizontal[row * width + x] * kernel[row - y + pad];
-            pixels[(y * width + x) * 4 + 3] = (byte)Math.Round(shape.Alpha * (shape.Inset ? 1 - value : value));
+            double opacity = shape.Alpha * (shape.Inset ? 1 - value : value);
+            pixels[(y * width + x) * 4 + 3] = Dither(opacity, x, y, shape.Alpha);
         }
         var mask = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, pixels, width * 4);
         mask.Freeze();
         int[] Cuts(int n) => n <= 2 * cap ? [0, n + 2 * pad] : [0, pad + cap, pad + n - cap, n + 2 * pad];
         var xs = Cuts(shape.Width);
         var ys = Cuts(shape.Height);
-        var tiles = new BitmapSource[xs.Length - 1, ys.Length - 1];
+        var tiles = new ImageBrush[xs.Length - 1, ys.Length - 1];
         for (int j = 0; j < ys.Length - 1; j++)
         for (int i = 0; i < xs.Length - 1; i++)
         {
             var tile = new CroppedBitmap(mask, new Int32Rect(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j]));
             tile.Freeze();
-            tiles[i, j] = tile;
+            var brush = new ImageBrush(tile);
+            if (i == 1 || j == 1)
+            {
+                // Repeat straight sections at one texel per physical pixel.
+                brush.ViewportUnits = BrushMappingMode.Absolute;
+                brush.Viewport = new Rect(0, 0, tile.PixelWidth / shape.Scale, tile.PixelHeight / shape.Scale);
+                brush.TileMode = TileMode.FlipXY;
+            }
+            brush.Freeze();
+            tiles[i, j] = brush;
         }
         return tiles;
+    }
+
+    // At dark desktop levels (~32–40/255), several consecutive 8-bit alpha
+    // values composite to the same output shade. Distribute the two adjacent
+    // shades spatially with a stable interleaved gradient, preserving the mean.
+    private static byte Dither(double opacity, int x, int y, byte alpha)
+    {
+        if (opacity <= 0) return 0;
+        double threshold = (52.982 * ((0.06711056 * x + 0.00583715 * y) % 1)) % 1;
+        if (alpha < 54) return (byte)Math.Floor(opacity + threshold);
+
+        // Near zero, distribute a single visible shade. Farther in, blend
+        // toward a continuous threshold range to avoid a second set of bands.
+        const double step = 6;
+        double discrete = step * Math.Floor(opacity / step + threshold);
+        double spread = opacity + (threshold - .5) * step;
+        double mix = Math.Clamp((opacity - 2 * step) / step, 0, 1);
+        return (byte)Math.Round(Math.Clamp(discrete + mix * (spread - discrete), 0, alpha));
     }
 }

@@ -43,6 +43,7 @@ internal static class HistoryRowLayoutRegression
                 };
                 typeof(MainWindow).GetMethod("ReplaceDevices", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, [new[] { device }, false, false]);
                 window.Show(); Pump();
+                VerifyLayeredShadow(app);
                 var deepChecked = false;
                 foreach (var mode in new[] { ThemeService.LightMode, ThemeService.DarkMode })
                 foreach (var width in new[] { 500d, 380d, 600d, 1180d, 500d })
@@ -189,6 +190,66 @@ internal static class HistoryRowLayoutRegression
             }
         }
     }
+    // A single-pixel jump can be visible across a whole dark row. Exercise
+    // premultiplied compositing over the shell and card before adding the backdrop.
+    private static void VerifyLayeredShadow(App app)
+    {
+        ThemeService.Apply(ThemeService.DarkMode);
+        foreach (var scale in new[] { 1d, 1.25, 1.5, 2d })
+        foreach (var backdrop in new[] { Color.FromRgb(52, 38, 19), Color.FromRgb(28, 28, 29) })
+        {
+            const int width = 480, height = 240;
+            var area = new Rect(0, 0, width, height);
+            var card = new Rect(40, 40, 400, 160);
+            var overlay = new DrawingVisual();
+            using (var dc = overlay.RenderOpen())
+            {
+                foreach (var key in new[] { "MicaPanelBrush", "ShellPanelBrush", "MicaCardBrush" })
+                    dc.DrawRectangle((Brush)app.FindResource(key), null, area);
+                CardShadow.Draw(dc, card, 18, ((Color)app.FindResource("CardShadowColor")).A, scale);
+                dc.DrawRoundedRectangle((Brush)app.FindResource("TimelineItemBrush"), null, card, 18, 18);
+            }
+            var w = (int)(width * scale);
+            var h = (int)(height * scale);
+            RenderTargetBitmap Render(Visual v)
+            {
+                var target = new RenderTargetBitmap(w, h, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+                target.Render(v);
+                return target;
+            }
+            var composite = new DrawingVisual();
+            using (var dc = composite.RenderOpen())
+            {
+                dc.DrawRectangle(new SolidColorBrush(backdrop), null, area);
+                dc.DrawImage(Render(overlay), area);
+            }
+            var pixels = new byte[w * h * 4];
+            Render(composite).CopyPixels(pixels, w * 4, 0);
+            double Brightness(int x, int y)
+            {
+                int index = (y * w + x) * 4;
+                return (pixels[index] + pixels[index + 1] + pixels[index + 2]) / 3d;
+            }
+            foreach (var bottom in new[] { true, false })
+            {
+                int start = (int)(80 * scale);
+                int length = (int)((bottom ? 320 : 80) * scale);
+                double Mean(int distance) => Enumerable.Range(start, length).Average(p => bottom
+                    ? Brightness(p, (int)(card.Bottom * scale) + distance)
+                    : Brightness((int)(card.Left * scale) - distance - 1, p));
+                int tail = (int)((bottom ? 8 : 6) * scale);
+                double background = Mean((int)(28 * scale));
+                double peak = 0;
+                for (int i = tail; i < 22 * scale; i++)
+                    peak = Math.Max(peak, Math.Abs(Mean(i) - Mean(i + 1)));
+                Console.WriteLine($"Shadow {backdrop} DPI={scale} bottom={bottom} max tail step={peak:F3}");
+                Require(background - Mean(0) >= 1.5 && background - Mean(tail) > .35 &&
+                        Math.Abs(background - Mean((int)(22 * scale))) < .1 && peak < .85,
+                    $"Abrupt or missing layered shadow at {scale}: bottom={bottom}, step={peak:F3}");
+            }
+        }
+    }
+
     // Match the web card and segmented-control geometry on a tinted backdrop.
     private static void VerifyShadowProfile(App app, string mode)
     {
