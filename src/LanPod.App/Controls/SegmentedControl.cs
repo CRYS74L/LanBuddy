@@ -9,7 +9,7 @@ namespace LanPod.Controls;
 /// <summary>A single-selection, keyboard-accessible capsule with a shared sliding indicator.</summary>
 public class SegmentedControl : System.Windows.Controls.ListBox
 {
-    public static Thickness TrackPadding { get; } = new(1.5);
+    public static Thickness TrackPadding { get; } = new(1.5, 2, 1.5, 2);
     private static double TrackHorizontalPadding => TrackPadding.Left + TrackPadding.Right;
     private Border? _indicator;
     private readonly TranslateTransform _translation = new();

@@ -230,8 +230,8 @@ var shellIcon = new BitmapImage(); shellIcon.BeginInit(); shellIcon.CacheOption=
                 segments.Focus(); Pump(50);
                 Require(segments.Template.FindName("FocusRing", segments) is null, "分段仍含蓝色焦点框");
                 var scale = VisualTreeHelper.GetDpi(segments).DpiScaleY;
-                var expectedPadding = 2 * Math.Round(1.5 * scale) / scale;
-                Require(Math.Abs(segments.ActualHeight - indicator.ActualHeight - expectedPadding) < 0.1, $"分段上下留白应各为 1.5: control={segments.ActualHeight}, indicator={indicator.ActualHeight}");
+                var expectedPadding = 2 * Math.Round(2 * scale) / scale;
+                Require(Math.Abs(segments.ActualHeight - indicator.ActualHeight - expectedPadding) < 0.1, $"分段上下留白应各为 2: control={segments.ActualHeight}, indicator={indicator.ActualHeight}");
                 Require(Math.Abs(((TranslateTransform)indicator.RenderTransform).X - indicator.ActualWidth) < 1, "滑块没有到达离线分段");
                 segments.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Home) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
                 Require(segments.SelectedIndex == 0, "Home 键未返回首段");
@@ -893,14 +893,17 @@ var iconLeft = window.ShellAppIcon.TranslatePoint(new Point(),window.SidebarExpa
             Check(resting.A<=85 && hover.A>resting.A,$"{mode}滚动条常态更淡且交互态可辨认: {resting}/{hover}");
             if(mode==ThemeService.DarkMode)
             {
-                foreach(var key in new[]{"ShellPanelBrush","MicaCardBrush","SurfaceBrush","StudioSurfaceBrush","TimelineItemBrush","TimelineDurationBrush","SegmentTrackBrush","InputBorderBrush"})
+                foreach(var key in new[]{"ShellPanelBrush","SurfaceBrush","StudioSurfaceBrush","InputBorderBrush"})
                 {
                     var neutral=((SolidColorBrush)window.FindResource(key)).Color;
                     Check(neutral.R==neutral.G && neutral.G==neutral.B,$"深色 {key} 不带蓝色底调: {neutral}");
                 }
+                foreach (var (key, expected) in new[] { ("MicaCardBrush", "#FF2C2C2D"), ("TimelineItemBrush", "#FF3A3A3C"),
+                    ("TimelineDurationBrush", "#FF48484A"), ("SegmentTrackBrush", "#FF2C2C2D"), ("SegmentSelectionBrush", "#FF3E3E41") })
+                    Check(((SolidColorBrush)window.FindResource(key)).Color.ToString() == expected, $"深色 {key} 与网页层级一致");
                 var duration=((SolidColorBrush)window.FindResource("TimelineDurationBrush")).Color;
                 var segment=((SolidColorBrush)window.FindResource("SegmentTrackBrush")).Color;
-                Check(Math.Max(duration.R,Math.Max(duration.G,duration.B))<=75 && Math.Max(segment.R,Math.Max(segment.G,segment.B))<=36,"深色填充不再使用大片中灰");
+                Check(Math.Max(duration.R,Math.Max(duration.G,duration.B))<=75 && segment.R == 44 && segment.R < duration.R,"深色填充不再使用大片中灰");
             }
             window.SidebarRailSettingsButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));Pump(350);
             foreach(var pair in new[]{(window.RouterAddressLabel,window.RouterAddressBox),(window.LanAccessLabel,window.LanAddressBox)})
@@ -1156,8 +1159,12 @@ var iconLeft = window.ShellAppIcon.TranslatePoint(new Point(),window.SidebarExpa
         var bitmap=new RenderTargetBitmap((int)Math.Ceiling(viewport.ActualWidth),(int)Math.Ceiling(viewport.ActualHeight),96,96,PixelFormats.Pbgra32);RenderViewport(bitmap,viewport);
         var pixels=new byte[bitmap.PixelWidth*bitmap.PixelHeight*4];bitmap.CopyPixels(pixels,bitmap.PixelWidth*4,0);
         int MaxAlpha(int y)=>Enumerable.Range(8,bitmap.PixelWidth-16).Max(x=>(int)pixels[(y*bitmap.PixelWidth+x)*4+3]);
-        Console.WriteLine($"FADE alpha edge={MaxAlpha(0)}/{MaxAlpha(bitmap.PixelHeight-1)}, middle={MaxAlpha(40)}");
-        Require(MaxAlpha(0)<40 && MaxAlpha(bitmap.PixelHeight-1)<40 && MaxAlpha(40)>100,"渐隐边界仍残留不透明硬切");
+        // Sample the center of a visible row, not the gap between two capsules.
+        var secondRow = (ListBoxItem)window.DeviceList.ItemContainerGenerator.ContainerFromIndex(1);
+        var sampleY = (int)secondRow.TranslatePoint(new Point(0, secondRow.ActualHeight / 2), viewport).Y;
+        Require(sampleY >= 36 && sampleY < bitmap.PixelHeight - 36, "Fade sample must be inside the unfaded viewport.");
+        Console.WriteLine($"FADE alpha edge={MaxAlpha(0)}/{MaxAlpha(bitmap.PixelHeight-1)}, middle={MaxAlpha(sampleY)}");
+        Require(MaxAlpha(0)<40 && MaxAlpha(bitmap.PixelHeight-1)<40 && MaxAlpha(sampleY)>100,"渐隐边界仍残留不透明硬切");
         CaptureElement(viewport,"fade-viewport.png");Capture(window,"sidebar-fade.png",ThemeService.LightMode);
         using var json=System.Text.Json.JsonDocument.Parse("""
         {"graph":{"name":"客厅主路由","ip":"10.77.0.1","hardware":"AX3000","onlines":8,"leafs":[

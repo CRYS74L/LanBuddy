@@ -44,7 +44,7 @@
         <Style x:Key="MetricCardToolTipStyle" TargetType="ToolTip">
             <Setter Property="controls:ToolTipContentGuard.Enabled" Value="True"/>
             <Setter Property="controls:ToolTipContentGuard.CloseOnScroll" Value="True"/>
-            <Setter Property="Background" Value="{DynamicResource SurfaceStrongBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource TimelineDurationBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource TimelineItemBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
@@ -254,7 +254,7 @@
         <Style x:Key="DeviceListScrollViewerStyle" TargetType="ScrollViewer" BasedOn="{StaticResource WindowsSettingsScrollViewerStyle}">
             <Setter Property="ClipToBounds" Value="False"/>
             <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollViewer"><Grid Background="{TemplateBinding Background}"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="14"/></Grid.ColumnDefinitions>
-                <Grid x:Name="DeviceViewportMask" Margin="0,0,-12,0" Background="Transparent" ClipToBounds="True"><ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" CanContentScroll="{TemplateBinding CanContentScroll}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/></Grid>
+                <Grid x:Name="DeviceViewportMask" Margin="0,0,-14,0" Background="Transparent" ClipToBounds="True"><ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" CanContentScroll="{TemplateBinding CanContentScroll}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/></Grid>
                 <ScrollBar x:Name="PART_VerticalScrollBar" MinWidth="0" Width="10" Grid.Column="1" Orientation="Vertical" Margin="0" HorizontalAlignment="Center" Style="{StaticResource WindowsSettingsScrollBarStyle}" Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}" Value="{Binding VerticalOffset, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
             </Grid></ControlTemplate></Setter.Value></Setter>
         </Style>
@@ -277,7 +277,7 @@
                                       CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"
                                       VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
                                       HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}">
-                            <ItemsPresenter x:Name="DeviceItemsMotion" Margin="12,8,12,8"/>
+                            <ItemsPresenter x:Name="DeviceItemsMotion" Margin="14,13,14,14"/>
                         </ScrollViewer>
                     </ControlTemplate>
                 </Setter.Value>
@@ -305,9 +305,7 @@
                                                 Opacity="0"
                                                 IsHitTestVisible="False"/>
                                         <Border x:Name="HoverBorder"
-                                                Background="{DynamicResource FooterHoverBrush}"
-                                                BorderBrush="{DynamicResource FooterHoverBrush}"
-                                                BorderThickness="1"
+                                                Background="{DynamicResource DeviceListItemHoverBrush}"
                                                 CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource CapsuleRadius}}"
                                                 Opacity="0"
                                                 IsHitTestVisible="False"/>
@@ -316,6 +314,7 @@
                                     </Grid>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="HoverBorder" Property="Visibility" Value="Collapsed"/>
                                             <Setter TargetName="SelectedBorder"
                                                     Property="Opacity"
                                                     Value="1"/>
@@ -491,7 +490,7 @@
                             <controls:SegmentItem AutomationProperties.Name="{DynamicResource 'Text.在线设备'}"><StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource 'Text.在线'}"/><TextBlock x:Name="OnlineCountText" Text="0" Margin="7,0,0,0" FontWeight="Normal"/></StackPanel></controls:SegmentItem>
                             <controls:SegmentItem AutomationProperties.Name="{DynamicResource 'Text.离线设备'}"><StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource 'Text.离线'}"/><TextBlock x:Name="OfflineCountText" Text="0" Margin="7,0,0,0" FontWeight="Normal"/></StackPanel></controls:SegmentItem>
                         </controls:SegmentedControl>
-                        <Grid Grid.Row="4" Margin="-12,-8,0,-8" ClipToBounds="True">
+                        <Grid Grid.Row="4" Margin="-14,-13,0,-14" ClipToBounds="True">
                             <ListBox KeyDown="DeviceList_KeyDown" x:Name="DeviceListFirst" Style="{StaticResource DeviceListBoxStyle}" PreviewMouseLeftButtonDown="DeviceList_PreviewMouseLeftButtonDown" SelectionChanged="DeviceList_SelectionChanged"/>
                             <ListBox KeyDown="DeviceList_KeyDown" x:Name="DeviceListSecond" Style="{StaticResource DeviceListBoxStyle}" PreviewMouseLeftButtonDown="DeviceList_PreviewMouseLeftButtonDown" SelectionChanged="DeviceList_SelectionChanged" Visibility="Collapsed" IsHitTestVisible="False" Focusable="False"/>
                         </Grid>
@@ -627,7 +626,7 @@
 
                                     <controls:RoundedCardBorder ShadowColor="{DynamicResource CardShadowColor}" x:Name="DownloadRateCard"
                                             Grid.Column="0"
-                                            Background="{DynamicResource TimelineDurationBrush}"
+                                            Background="{DynamicResource TimelineItemBrush}"
                                             BorderThickness="1"
                                             CornerRadius="16"
                                             Margin="0"
@@ -674,7 +673,7 @@
                                                         ClipToBounds="False">
                                                     <StackPanel Canvas.Left="0"
                                                                 Orientation="Horizontal">
-                                                        <controls:RollingText Foreground="{DynamicResource StudioTextBrush}" Text="{Binding SelectedDevice.DownloadSpeedValueText}"
+                                                        <controls:RollingText Foreground="{DynamicResource TextBrush}" Text="{Binding SelectedDevice.DownloadSpeedValueText}"
                                                                    FontSize="17"
 
                                                                    />
@@ -693,7 +692,7 @@
 
                                     <controls:RoundedCardBorder ShadowColor="{DynamicResource CardShadowColor}" x:Name="UploadRateCard"
                                             Grid.Column="1"
-                                            Background="{DynamicResource TimelineDurationBrush}"
+                                            Background="{DynamicResource TimelineItemBrush}"
                                             BorderThickness="1"
                                             CornerRadius="16"
                                             Margin="0"
@@ -735,7 +734,7 @@
                                                         ClipToBounds="False">
                                                     <StackPanel Canvas.Left="0"
                                                                 Orientation="Horizontal">
-                                                        <controls:RollingText Foreground="{DynamicResource StudioTextBrush}" Text="{Binding SelectedDevice.UploadSpeedValueText}"
+                                                        <controls:RollingText Foreground="{DynamicResource TextBrush}" Text="{Binding SelectedDevice.UploadSpeedValueText}"
                                                                    FontSize="17"
 
                                                                    />
@@ -756,7 +755,7 @@
                                             Grid.Column="2"
                                             AutomationProperties.AutomationId="DownloadTotalCard"
                                             AutomationProperties.Name="{DynamicResource 'Text.下载总量统计'}"
-                                            Background="{DynamicResource TimelineDurationBrush}"
+                                            Background="{DynamicResource TimelineItemBrush}"
                                             BorderThickness="1"
                                             CornerRadius="16"
                                             Margin="0"
@@ -830,7 +829,7 @@
                                             Grid.Column="3"
                                             AutomationProperties.AutomationId="UploadTotalCard"
                                             AutomationProperties.Name="{DynamicResource 'Text.上传总量统计'}"
-                                            Background="{DynamicResource TimelineDurationBrush}"
+                                            Background="{DynamicResource TimelineItemBrush}"
                                             BorderThickness="1"
                                             CornerRadius="16"
                                             Margin="0"
@@ -919,7 +918,7 @@
                                 </Style>
                             </controls:RoundedCardBorder.Style>
                             <!-- Keep shadows inside the panel's layout clip even at fractional DPI. -->
-                            <StackPanel Margin="-16,-12,-16,-8"><controls:HistoryDisclosure Margin="16,12,16,0" x:Name="SessionHistoryDisclosure" VisibleCount="{Binding VisibleHistoryCount}" TotalCount="{Binding HistorySessionCount}">
+                            <StackPanel Margin="-18,-18,-18,-8"><controls:HistoryDisclosure Margin="18,18,18,0" x:Name="SessionHistoryDisclosure" VisibleCount="{Binding VisibleHistoryCount}" TotalCount="{Binding HistorySessionCount}">
                             <ItemsControl x:Name="SessionHistoryItems"
                                           ItemsSource="{Binding DetailSessionItems}">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><controls:SessionHistoryPanel ActiveCount="{Binding SelectedDevice.Sessions.Count, FallbackValue=0, TargetNullValue=0}"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -957,7 +956,7 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl></controls:HistoryDisclosure>
-                                <Button x:Name="OlderHistoryToggle" Style="{StaticResource FooterCircleButtonStyle}" BorderBrush="Transparent" BorderThickness="1" HorizontalAlignment="Center" Margin="0,8,0,8" Visibility="{Binding HasHistoryControls, Converter={StaticResource BoolToVisibility}}" Click="OlderHistoryToggle_Click" AutomationProperties.Name="{Binding HistoryActionName}">
+                                <Button x:Name="OlderHistoryToggle" Style="{StaticResource FooterCircleButtonStyle}" Background="{DynamicResource TimelineDurationBrush}" BorderBrush="Transparent" BorderThickness="1" HorizontalAlignment="Center" Margin="0,8,0,8" Visibility="{Binding HasHistoryControls, Converter={StaticResource BoolToVisibility}}" Click="OlderHistoryToggle_Click" AutomationProperties.Name="{Binding HistoryActionName}">
                                     <controls:RotatingChevron x:Name="HistoryActionGlyph" Width="36" Height="36" IsHitTestVisible="False" IsReversed="{Binding HasExpandedHistory}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                 </Button>
                             </StackPanel>
@@ -1118,12 +1117,12 @@
 <TextBlock Text="{DynamicResource 'Text.Mesh 网络'}" Style="{StaticResource DetailSectionTitleStyle}" Margin="19,24,0,12"/>
 <controls:RoundedCardBorder Style="{StaticResource CardStyle}" Padding="16"><StackPanel><TextBlock x:Name="MeshNodesEmptyText" Text="{DynamicResource 'Text.暂无 Mesh 节点'}" Foreground="{DynamicResource MutedTextBrush}" Margin="4"/>
 <ItemsControl x:Name="MeshNodesItemsControl"><ItemsControl.ItemsPanel><ItemsPanelTemplate><controls:MeshTopologyPanel LinkBrush="{DynamicResource MutedTextBrush}" LinkRadius="{StaticResource CardCornerRadius}"/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate>
-<controls:RoundedCardBorder ShadowColor="{DynamicResource CardShadowColor}" x:Name="MeshNodeCard" Background="{DynamicResource MicaCardBrush}" BorderThickness="1" CornerRadius="20" Padding="16">
+<controls:RoundedCardBorder ShadowColor="{DynamicResource CardShadowColor}" x:Name="MeshNodeCard" Background="{DynamicResource TimelineItemBrush}" BorderThickness="1" CornerRadius="20" Padding="16">
 <controls:MeshNodeLayout><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><Grid.ColumnDefinitions><ColumnDefinition Width="48"/><ColumnDefinition/><ColumnDefinition Width="76"/></Grid.ColumnDefinitions>
 <Border Width="36" Height="36" CornerRadius="18" Background="{DynamicResource DeviceIconBrush}" VerticalAlignment="Top"><controls:DeviceTypeIcon DeviceType="路由器" Width="18" Height="18" IconBrush="{DynamicResource AccentBrush}"/></Border>
 <StackPanel Tag="MeshContent" Grid.Column="1" Grid.RowSpan="2"><WrapPanel Tag="MeshTitle" VerticalAlignment="Top" Margin="0,4,0,0"><controls:DeviceNameTextBlock Style="{StaticResource {x:Type TextBlock}}" NameText="{Binding DisplayName}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,3,10,3"/><controls:RoundedCardBorder ShadowColor="{DynamicResource CardShadowColor}" Background="{DynamicResource DeviceIconBrush}" CornerRadius="9" Padding="7,3" Margin="0,3,7,3"><TextBlock x:Name="MeshRole" Text="{DynamicResource 'Text.Mesh 节点'}" FontSize="11" Foreground="{DynamicResource AccentBrush}"/></controls:RoundedCardBorder><TextBlock x:Name="MeshBackhaulText" Text="{Binding ConnectionText, Converter={StaticResource LocalizedValue}}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}" Margin="0,3,0,3"/></WrapPanel><StackPanel Tag="MeshMetadata" Margin="0,8,0,0"><TextBlock Text="{Binding IpAddress}" FontSize="13" TextWrapping="Wrap"/>
 <WrapPanel Margin="0,6,0,0"><TextBlock Text="{Binding Hardware}" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,14,4"/></WrapPanel>
-</StackPanel></StackPanel><controls:RoundedCardBorder ShadowColor="{DynamicResource CardShadowColor}" Tag="MeshCount" Grid.Column="2" Background="{DynamicResource DeviceIconBrush}" CornerRadius="16" Width="64" Padding="4,10" VerticalAlignment="Center" HorizontalAlignment="Right"><StackPanel><TextBlock Text="{Binding ConnectedDeviceCount}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource 'Text.连接设备'}" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" Margin="0,3,0,0"/></StackPanel></controls:RoundedCardBorder></controls:MeshNodeLayout></controls:RoundedCardBorder>
+</StackPanel></StackPanel><controls:RoundedCardBorder ShadowColor="{DynamicResource CardShadowColor}" Tag="MeshCount" Grid.Column="2" Background="{DynamicResource TimelineDurationBrush}" CornerRadius="16" Width="64" Padding="4,10" VerticalAlignment="Center" HorizontalAlignment="Right"><StackPanel><TextBlock Text="{Binding ConnectedDeviceCount}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource 'Text.连接设备'}" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" Margin="0,3,0,0"/></StackPanel></controls:RoundedCardBorder></controls:MeshNodeLayout></controls:RoundedCardBorder>
 <DataTemplate.Triggers><DataTrigger Binding="{Binding ConnectionText}" Value="Mesh 节点"><Setter TargetName="MeshBackhaulText" Property="Visibility" Value="Collapsed"/></DataTrigger><DataTrigger Binding="{Binding IsGateway}" Value="True"><Setter TargetName="MeshRole" Property="Text" Value="{DynamicResource Text.主路由}"/><Setter TargetName="MeshBackhaulText" Property="Visibility" Value="Collapsed"/><Setter TargetName="MeshNodeCard" Property="Background" Value="{DynamicResource MeshGatewayBrush}"/></DataTrigger></DataTemplate.Triggers>
 </DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></controls:RoundedCardBorder>
 <TextBlock Text="{DynamicResource 'Text.路由器操作'}" Style="{StaticResource DetailSectionTitleStyle}" Margin="19,25,0,11"/>

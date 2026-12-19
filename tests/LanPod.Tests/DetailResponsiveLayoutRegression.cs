@@ -6,6 +6,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using LanPod;
 using LanPod.Models;
+using LanPod.Controls;
 using LanPod.Services;
 
 internal static class DetailResponsiveLayoutRegression
@@ -30,6 +31,7 @@ internal static class DetailResponsiveLayoutRegression
                     Sessions = new[] { new DeviceSession { MacAddress = "CC:CC:CC:CC:CC:CC", OnlineAt = now.AddHours(-2) } }
                 };
                 typeof(MainWindow).GetMethod("ReplaceDevices", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, [new[] { device }, false, false]);
+                window.Background = Brushes.Transparent;
                 window.Show();
                 var errors = new List<string>();
                 var portraitRows = 0; var landscapeRows = 0; var inlineHeaders = 0; var stackedHeaders = 0;
@@ -45,6 +47,7 @@ internal static class DetailResponsiveLayoutRegression
                     Pump(700); window.DetailPanel.ScrollToTop(); window.UpdateLayout();
                     Require(window.DetailSurface.IsVisible && window.DetailPanel.IsVisible, "Fixture is testing an invisible detail page.");
                     Require(Math.Abs(window.ActualWidth - width) < 1, $"Restored desktop sizing cannot reach {width}: actual={window.ActualWidth}.");
+                    VerifyCardPalette(window, mode);
                     var host = window.DetailNetworkMetadataRow;
                     var portrait = window.WorkspaceGrid.ActualHeight >= window.WorkspaceGrid.ActualWidth;
                     Require(window.ConnectionStateInfoBlock.IsVisible != portrait,
@@ -115,12 +118,50 @@ internal static class DetailResponsiveLayoutRegression
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
         { var child = VisualTreeHelper.GetChild(root, i); if (child is T match) yield return match; foreach (var item in Descendants<T>(child)) yield return item; }
     }
+    private static void VerifyCardPalette(MainWindow window, string mode)
+    {
+        bool dark = mode == ThemeService.DarkMode;
+        var outer = dark ? Color.FromRgb(44,44,45) : Color.FromRgb(247,247,250);
+        var inner = dark ? Color.FromRgb(58,58,60) : Color.FromRgb(252,252,253);
+        var text = ((SolidColorBrush)window.FindResource("TextBrush")).Color;
+        var plot = (Border)VisualTreeHelper.GetParent(Descendants<TrafficChart>(window.TrafficSummaryCard).Single());
+        var metrics = window.TrafficMetricsGrid.Children.OfType<Border>().ToArray();
+        Require(((SolidColorBrush)window.TrafficSummaryCard.Background).Color == outer &&
+                metrics.Length == 4 && metrics.Append(plot).All(card => ((SolidColorBrush)card.Background).Color == inner),
+            $"Traffic chart and metrics should share the second level in {mode}.");
+        foreach (var selector in new[] { window.TrafficRangeSegments, window.DeviceFilterSegments })
+        {
+            if (!selector.IsVisible) continue;
+            var active = (SegmentItem)selector.SelectedItem;
+            Require(((SolidColorBrush)active.Foreground).Color == text, $"Stale selected text in {mode}.");
+        }
+        var digits = Descendants<RollingText>(window.TrafficMetricsGrid).ToArray();
+        Require(digits.Length == 2 && digits.All(d => ((SolidColorBrush)d.Foreground).Color == text),
+            $"Stale traffic digits in {mode}.");
+    }
+
     private static void Capture(MainWindow window, string mode)
     {
         var visual = new DrawingVisual(); using (var dc = visual.RenderOpen())
-        { var bounds = new Rect(0, 0, window.ActualWidth, window.ActualHeight); dc.DrawRectangle(Brushes.White, null, bounds); dc.DrawRectangle(new VisualBrush(window), null, bounds); }
+        { var bounds = new Rect(0, 0, window.ActualWidth, window.ActualHeight); dc.DrawRectangle(new SolidColorBrush(mode == ThemeService.DarkMode ? Color.FromRgb(28,28,29) : Color.FromRgb(242,242,246)), null, bounds); dc.DrawRectangle(new VisualBrush(window) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = bounds }, null, bounds); }
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth * 1.25), (int)Math.Ceiling(window.ActualHeight * 1.25), 120, 120, PixelFormats.Pbgra32);
-        bitmap.Render(visual); var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        bitmap.Render(visual);
+        foreach (var selector in new[] { window.TrafficRangeSegments, window.DeviceFilterSegments })
+        {
+            if (!selector.IsVisible) continue;
+            var selected = (SegmentItem)selector.SelectedItem;
+            var label = Descendants<TextBlock>(selected).First();
+            var origin = label.TranslatePoint(new Point(), window);
+            int x = (int)(origin.X * 1.25), y = (int)(origin.Y * 1.25);
+            int w = (int)(label.ActualWidth * 1.25), h = (int)(label.ActualHeight * 1.25);
+            if (x < 0 || y < 0 || y + h >= bitmap.PixelHeight || x + w >= bitmap.PixelWidth) continue;
+            var pixels = new byte[w * h * 4];
+            bitmap.CopyPixels(new Int32Rect(x, y, w, h), pixels, w * 4, 0);
+            int ink = Enumerable.Range(0, w * h).Count(i => mode == ThemeService.DarkMode
+                ? pixels[i * 4 + 1] > 180 : pixels[i * 4 + 1] < 100);
+            Require(ink >= 5, $"{mode} {selector.Name} text is not visible at {window.ActualWidth}: ink={ink}, foreground={label.Foreground}, selected={selected.Foreground}, origin={origin}");
+        }
+        var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
         var folder = System.IO.Path.Combine(Environment.CurrentDirectory, "runtime-data", "detail-portrait-dev288"); System.IO.Directory.CreateDirectory(folder);
         using var file = System.IO.File.Create(System.IO.Path.Combine(folder, $"detail-{window.ActualWidth}x{window.ActualHeight}-{mode}.png")); encoder.Save(file);
     }

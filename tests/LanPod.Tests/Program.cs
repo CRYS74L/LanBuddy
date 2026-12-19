@@ -1133,23 +1133,21 @@ var trayMenuThread = new Thread(() =>
             darkCombo == darkControl &&
             darkPopup.A == 0xFF &&
             lightPanel == System.Windows.Media.Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF) &&
-            lightCard == System.Windows.Media.Color.FromArgb(0x70, 0xFF, 0xFF, 0xFF) &&
+            lightCard == System.Windows.Media.Color.FromRgb(0xF7, 0xF7, 0xFA) &&
             lightAccentSurface == System.Windows.Media.Color.FromArgb(0xDE, 0xFF, 0xFF, 0xFF) &&
             darkPanel == System.Windows.Media.Color.FromArgb(0x09, 0x20, 0x20, 0x20) &&
-            darkCard == System.Windows.Media.Color.FromArgb(0xA4, 0x24, 0x24, 0x24) &&
+            darkCard == System.Windows.Media.Color.FromRgb(0x2C, 0x2C, 0x2D) &&
             darkAccentSurface == System.Windows.Media.Color.FromArgb(0x60, 0x4A, 0x4A, 0x4A) &&
-            lightTimelineItem == System.Windows.Media.Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF) &&
-            lightTimelineDuration == System.Windows.Media.Color.FromArgb(0xB0, 0xFF, 0xFF, 0xFF) &&
+            lightTimelineItem == System.Windows.Media.Color.FromRgb(0xFC, 0xFC, 0xFD) &&
+            lightTimelineDuration == System.Windows.Media.Color.FromRgb(0xFF, 0xFF, 0xFF) &&
             lightCaptionHover == System.Windows.Media.Color.FromArgb(0x2B, 0x00, 0x00, 0x00) &&
-            lightDeviceListItem == System.Windows.Media.Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF) &&
-            lightDeviceListItemSelected == System.Windows.Media.Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF) &&
-            lightDeviceListItemHover == System.Windows.Media.Color.FromArgb(0xBF, 0xFF, 0xFF, 0xFF) &&
+            lightDeviceListItem == System.Windows.Media.Color.FromRgb(0xF7, 0xF7, 0xFA) &&
+            lightDeviceListItemSelected == System.Windows.Media.Color.FromRgb(0xFF, 0xFF, 0xFF) &&
+            lightDeviceListItemHover == System.Windows.Media.Color.FromRgb(0xFA, 0xFA, 0xFA) &&
             lightDeviceListItemSelectedHover == System.Windows.Media.Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF) &&
-            Math.Abs(
-                1d -
-                ((1d - (lightDeviceListItem.A / 255d)) *
-                 (1d - (lightDeviceListItemHover.A / 255d))) -
-                0.90d) < 0.001d &&
+            lightDeviceListItem == lightCard && lightDeviceListItemSelected.R > lightDeviceListItem.R &&
+            lightTimelineDuration.R > lightTimelineItem.R && lightTimelineItem.R > lightCard.R &&
+            darkTimelineDuration.R > darkTimelineItem.R && darkTimelineItem.R > darkCard.R &&
             lightOnlineCard == System.Windows.Media.Color.FromArgb(0x84, 0xD9, 0xF8, 0xE6) &&
             lightOfflineCard == System.Windows.Media.Color.FromArgb(0x84, 0xFF, 0xEA, 0xEA) &&
             lightOnlineCardBorder == System.Windows.Media.Color.FromArgb(0x70, 0x4C, 0xC8, 0x8A) &&
@@ -1162,13 +1160,13 @@ var trayMenuThread = new Thread(() =>
             lightOfflineDot == System.Windows.Media.Color.FromRgb(0xFF, 0x91, 0x83) &&
             darkOnlineDot == System.Windows.Media.Color.FromRgb(0x6C, 0xE0, 0x9B) &&
             darkOfflineDot == System.Windows.Media.Color.FromRgb(0xFF, 0x91, 0x83) &&
-            darkTimelineItem == System.Windows.Media.Color.FromArgb(0xB0, 0x2E, 0x2E, 0x2E) &&
-            darkTimelineDuration == System.Windows.Media.Color.FromArgb(0xB0, 0x3D, 0x3D, 0x3D) &&
+            darkTimelineItem == System.Windows.Media.Color.FromRgb(0x3A, 0x3A, 0x3C) &&
+            darkTimelineDuration == System.Windows.Media.Color.FromRgb(0x48, 0x48, 0x4A) &&
             darkCaptionHover == System.Windows.Media.Color.FromArgb(0x52, 0x00, 0x00, 0x00) &&
             lightTimelineDuration.R == lightTimelineDuration.G &&
             lightTimelineDuration.G == lightTimelineDuration.B &&
             darkTimelineDuration.R == darkTimelineDuration.G &&
-            darkTimelineDuration.G == darkTimelineDuration.B;
+            darkTimelineDuration.B == darkTimelineDuration.G + 2;
         var toolTipStyle =
             application.FindResource(typeof(System.Windows.Controls.ToolTip))
                 as System.Windows.Style;
@@ -1704,7 +1702,7 @@ var trayMenuThread = new Thread(() =>
                 System.Windows.Media.SolidColorBrush hoverBrush &&
             hoverBrush.Color ==
                 (System.Windows.Media.Color)application.Resources[
-                    "FooterHoverColor"] &&
+                    "DeviceListItemHoverColor"] &&
             deviceSelectedBorder?.Background is
                 System.Windows.Media.SolidColorBrush selectedBrush &&
             selectedBrush.Color ==

@@ -14,10 +14,30 @@ public class SegmentItem : ListBoxItem
     public static readonly DependencyProperty InactiveBrushProperty = DependencyProperty.Register(
         nameof(InactiveBrush), typeof(Brush), typeof(SegmentItem), new PropertyMetadata(null));
 
-    private readonly SolidColorBrush _textBrush = new();
+    private SolidColorBrush _textBrush = new();
     private int _transitionGeneration;
     public Brush ActiveBrush { get => (Brush)GetValue(ActiveBrushProperty); set => SetValue(ActiveBrushProperty, value); }
     public Brush InactiveBrush { get => (Brush)GetValue(InactiveBrushProperty); set => SetValue(InactiveBrushProperty, value); }
+
+    public SegmentItem()
+    {
+        Loaded += (_, _) =>
+        {
+            Services.ThemeService.PaletteChanged += RefreshPalette;
+            RefreshPalette();
+        };
+        Unloaded += (_, _) => Services.ThemeService.PaletteChanged -= RefreshPalette;
+    }
+
+    // A theme can recolor a shared brush in place without replacing its reference.
+    private void RefreshPalette()
+    {
+        // Replace the owned brush so text already drawn by a content presenter
+        // also gets a new value when the shared theme brushes change in place.
+        _textBrush = new SolidColorBrush();
+        Foreground = _textBrush;
+        UpdateText(false);
+    }
 
     public override void OnApplyTemplate()
     {

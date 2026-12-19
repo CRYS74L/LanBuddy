@@ -12,6 +12,11 @@ namespace LanPod.Controls;
 
 public sealed class RollingText : Control
 {
+    // Glyphs are drawn directly. Redraw static digits too when the theme changes.
+    static RollingText() => ForegroundProperty.OverrideMetadata(typeof(RollingText),
+        new FrameworkPropertyMetadata(ForegroundProperty.GetMetadata(typeof(Control)).DefaultValue,
+            FrameworkPropertyMetadataOptions.AffectsRender));
+
     private string _oldText = "";
     private static readonly DependencyProperty ProgressProperty = DependencyProperty.Register(
         "Progress", typeof(double), typeof(RollingText), new FrameworkPropertyMetadata(1d, FrameworkPropertyMetadataOptions.AffectsRender));

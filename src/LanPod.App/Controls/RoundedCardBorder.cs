@@ -2,11 +2,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Color = System.Windows.Media.Color;
-using Pen = System.Windows.Media.Pen;
 
 namespace LanPod.Controls;
 
-public enum CardShadowKind { Card, Duration, Inset }
+public enum CardShadowKind { Card, Duration, Inset, Indicator }
 
 /// <summary>Paint the surface separately from its content so live charts and text stay sharp.</summary>
 public sealed class RoundedCardBorder : Border
@@ -44,22 +43,10 @@ public sealed class RoundedCardBorder : Border
         {
             var bounds = new Rect(size);
             if (ShadowKind == CardShadowKind.Inset)
-            {
                 drawingContext.DrawRoundedRectangle(Background, null, bounds, radius, radius);
-                drawingContext.PushClip(new RectangleGeometry(bounds, radius, radius));
-                for (var i = 1; i <= 5; i++)
-                {
-                    var alpha = (byte)Math.Round(ShadowColor.A * (6 - i) / 30d);
-                    if (alpha > 0)
-                        drawingContext.DrawRoundedRectangle(null, new Pen(ShadowInk[alpha], 2 * i), bounds, radius, radius);
-                }
-                drawingContext.Pop();
-            }
-            else
-            {
-                DrawShadow(drawingContext, bounds, radius, ShadowColor.A, ShadowKind == CardShadowKind.Duration);
+            CardShadow.Draw(drawingContext, bounds, radius, ShadowColor.A, ShadowKind);
+            if (ShadowKind != CardShadowKind.Inset)
                 drawingContext.DrawRoundedRectangle(Background, null, bounds, radius, radius);
-            }
             return;
         }
         // Centered MaxWidth containers can position a card at a fractional
@@ -89,37 +76,5 @@ public sealed class RoundedCardBorder : Border
             }
         }
         drawingContext.Pop();
-    }
-
-    private static readonly SolidColorBrush[] ShadowInk = Enumerable.Range(0, 256).Select(alpha =>
-    {
-        var brush = new SolidColorBrush(Color.FromArgb((byte)alpha, 0, 0, 0));
-        brush.Freeze();
-        return brush;
-    }).ToArray();
-
-    // Approximate the CSS blur with nested Gaussian samples. Exclude the entire
-    // face, including for translucent fills. No bitmap of the child tree is needed.
-    internal static void DrawShadow(DrawingContext dc, Rect box, double radius, byte opacity, bool duration = false)
-    {
-        var offset = duration ? 3 : 2;
-        var sigma = duration ? 7 : 6;
-        var reach = sigma * 3;
-        var outside = new GeometryGroup { FillRule = FillRule.EvenOdd };
-        outside.Children.Add(new RectangleGeometry(Rect.Inflate(box, reach + offset, reach + offset)));
-        outside.Children.Add(new RectangleGeometry(box, radius, radius));
-        dc.PushClip(outside);
-        box.Offset(0, offset);
-        double cumulative = 0;
-        for (var i = -offset; i <= reach; i++)
-        {
-            var target = opacity * Math.Exp(-0.5 * i * i / (sigma * sigma)) / (sigma * Math.Sqrt(2 * Math.PI));
-            var alpha = (int)Math.Round(cumulative + target);
-            cumulative += target - alpha;
-            if (alpha == 0 || box.Width <= -2 * i || box.Height <= -2 * i) continue;
-            var r = Math.Max(0, radius + i);
-            dc.DrawRoundedRectangle(ShadowInk[alpha], null, Rect.Inflate(box, i, i), r, r);
-        }
-        dc.Pop();
     }
 }

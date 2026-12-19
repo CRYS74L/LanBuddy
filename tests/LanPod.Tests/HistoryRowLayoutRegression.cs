@@ -47,7 +47,9 @@ internal static class HistoryRowLayoutRegression
                 foreach (var mode in new[] { ThemeService.LightMode, ThemeService.DarkMode })
                 foreach (var width in new[] { 500d, 380d, 600d, 1180d, 500d })
                 {
-                    ThemeService.Apply(mode); window.Width = width; Pump();
+                    ThemeService.Apply(mode);
+                    if (width == 500) VerifyShadowProfile(app, mode);
+                    window.Width = width; Pump();
                     typeof(MainWindow).GetMethod("ShowDevicesPanel", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, [false, false]); Pump(700);
                     window.SessionHistoryTitleText.BringIntoView(); Pump();
                     var badges = Descendants<Border>(window.SessionHistoryItems).Where(b => b.Style == app.FindResource("TimelineDurationBadgeStyle")).ToArray();
@@ -67,6 +69,13 @@ internal static class HistoryRowLayoutRegression
                     Require(clip == null || clip.Bounds.Contains(new Rect(origin.X - 12, origin.Y - 8,
                         window.SessionHistoryDisclosure.ActualWidth + 24, window.SessionHistoryDisclosure.ActualHeight + 14)),
                         "History layout clips the shadow at fractional DPI.");
+                    var reveal = window.SessionHistoryDisclosure;
+                    var revealClip = VisualTreeHelper.GetClip(reveal)?.Bounds;
+                    Require(reveal.OpacityMask == null && revealClip.HasValue &&
+                            revealClip.Value.Bottom >= reveal.ActualHeight + 18,
+                        "The last row must have room for its full shadow.");
+                    if (window.SessionHistoryItems.ItemContainerGenerator.ContainerFromIndex(3) is UIElement next)
+                        Require(next.Clip?.IsEmpty() == true, "A collapsed row still casts a shadow above the button.");
                     var toggle = window.OlderHistoryToggle;
                     var shadow = (RoundedCardBorder)toggle.Template.FindName("CircleShadow", toggle);
                     Require(shadow.ShadowColor.A == (mode == ThemeService.DarkMode ? 54 : 15) &&
@@ -85,7 +94,14 @@ internal static class HistoryRowLayoutRegression
                     Require(window.SessionHistoryDisclosure.ActualHeight >= lastCard.TranslatePoint(new Point(0, lastCard.ActualHeight), window.SessionHistoryItems).Y - 1,
                         "Collapsed reveal clips its third record.");
                     if (width == 380) VerifyFullDateFixture(app, ((FrameworkElement)VisualTreeHelper.GetParent(badges[0])).ActualWidth);
-                    if (width is 380 or 500) Capture(window.SessionHistoryCard, mode, width);
+                    if (width is 380 or 500)
+                    {
+                        var section = window.SessionHistoryCard;
+                        var viewer = window.DetailPanel;
+                        viewer.ScrollToVerticalOffset(viewer.VerticalOffset + section.TranslatePoint(new Point(), viewer).Y - 60);
+                        Pump();
+                        Capture(section, mode, width);
+                    }
                     if (width == 500 && !deepChecked) { VerifyDeepHistory(window); deepChecked = true; }
                 }
                 Console.WriteLine("History layout PASS: every duration stays alongside complete dates; light/dark 380/500/600/1180, mixed date lengths, themed shadows and no hover tooltip.");
@@ -173,13 +189,56 @@ internal static class HistoryRowLayoutRegression
             }
         }
     }
+    // Match the web card and segmented-control geometry on a tinted backdrop.
+    private static void VerifyShadowProfile(App app, string mode)
+    {
+        var dark = mode == ThemeService.DarkMode;
+        var backdrop = dark ? Color.FromRgb(40, 37, 34) : Color.FromRgb(244, 232, 216);
+        var canvas = new Canvas { Width = 480, Height = 240, Background = new SolidColorBrush(backdrop) };
+        var card = new RoundedCardBorder { Width = 400, Height = 96, Style = (Style)app.FindResource("CardStyle") };
+        var segments = new SegmentedControl { Width = 400, Height = 40, SelectedIndex = 0 };
+        segments.Items.Add(new SegmentItem());
+        segments.Items.Add(new SegmentItem());
+        segments.SelectedIndex = 0;
+        canvas.Children.Add(card);
+        canvas.Children.Add(segments);
+        Canvas.SetLeft(card, 40); Canvas.SetTop(card, 32);
+        Canvas.SetLeft(segments, 40); Canvas.SetTop(segments, 170);
+        canvas.Measure(new Size(480, 240)); canvas.Arrange(new Rect(0, 0, 480, 240)); canvas.UpdateLayout();
+        var indicator = (RoundedCardBorder)segments.Template.FindName("PART_Indicator", segments);
+        Require(indicator.ShadowKind == CardShadowKind.Indicator && indicator.ShadowColor.A == 31 &&
+                indicator.ActualHeight == 36 && indicator.Effect == null, "Indicator must use the centered 5px web shadow.");
+        var image = new RenderTargetBitmap(480, 240, 96, 96, PixelFormats.Pbgra32);
+        image.Render(canvas);
+        var pixels = new byte[480 * 240 * 4];
+        image.CopyPixels(pixels, 480 * 4, 0);
+        int Red(int x, int y) => pixels[(y * 480 + x) * 4 + 2];
+        Require(Red(200, 60) == (dark ? 44 : 247) && Red(140, 190) == (dark ? 62 : 255) &&
+                Red(320, 190) == (dark ? 44 : 233), "Card, track or selection fill differs from the web palette.");
+        Require(Red(200, 128) < Red(200, 135) && Red(200, 135) < backdrop.R && Red(200, 149) == backdrop.R,
+            "Shadow must decay to the original backdrop.");
+        for (int y = 128; y < 150; y++)
+        {
+            Require(Math.Abs(Red(200, y + 1) - Red(200, y)) <= 2, "Hard shadow boundary.");
+            for (int x = 80; x < 400; x++)
+                Require(Math.Abs(Red(x, y) - Red(200, y)) <= 1, "Shadow seam along a straight edge.");
+        }
+        var folder = System.IO.Path.Combine(Environment.CurrentDirectory, "runtime-data", "history-layout-dev274");
+        System.IO.Directory.CreateDirectory(folder);
+        var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(image));
+        using var file = System.IO.File.Create(System.IO.Path.Combine(folder, $"shadow-{mode}.png"));
+        encoder.Save(file);
+    }
+
     private static void Capture(FrameworkElement card, string mode, double width)
     {
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {
             var bounds = new Rect(0, 0, card.ActualWidth, card.ActualHeight);
-            dc.DrawRectangle(Brushes.White, null, bounds); dc.DrawRectangle(new VisualBrush(card), null, bounds);
+            var surface = mode == ThemeService.DarkMode ? Color.FromRgb(28, 28, 29) : Color.FromRgb(242, 242, 246);
+            dc.DrawRectangle(new SolidColorBrush(surface), null, bounds);
+            dc.DrawRectangle(new VisualBrush(card), null, bounds);
         }
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(card.ActualWidth * 1.25), (int)Math.Ceiling(card.ActualHeight * 1.25), 120, 120, PixelFormats.Pbgra32);
         bitmap.Render(visual); var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));

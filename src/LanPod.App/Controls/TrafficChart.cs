@@ -776,7 +776,7 @@ public sealed class TrafficChart : FrameworkElement
         boxX = Math.Clamp(frame.TooltipX, left, Math.Max(left, right - boxWidth));
         boxY = frame.TooltipY;
         var box = new Rect(boxX, boxY, boxWidth, boxHeight);
-        RoundedCardBorder.DrawShadow(drawingContext, box, 7, isDark ? (byte)54 : (byte)15);
+        CardShadow.Draw(drawingContext, box, 7, isDark ? (byte)54 : (byte)15);
         drawingContext.DrawRoundedRectangle(background, null, box, 7, 7);
         var textX = boxX + paddingX;
         var textY = boxY + paddingY;
@@ -987,8 +987,8 @@ public sealed class TrafficChart : FrameworkElement
     {
         var gridColor = GetColor(GridBrush, 1);
         return gridColor.R < 160
-            ? CreateBrush(0xEE, 0x2E, 0x2E, 0x2E)
-            : CreateBrush(0xEE, 0xFF, 0xFF, 0xFF);
+            ? CreateBrush(0xFF, 0x3E, 0x3E, 0x41)
+            : CreateBrush(0xFF, 0xFF, 0xFF, 0xFF);
     }
 
     private static Brush WithOpacity(Brush brush, double opacity)

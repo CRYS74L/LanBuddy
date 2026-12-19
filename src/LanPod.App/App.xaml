@@ -13,8 +13,8 @@
             <FontFamily x:Key="AppIconFont">pack://application:,,,/LanPod;component/Assets/Fonts/#Segoe Fluent Icons</FontFamily>
             <Color x:Key="SegmentInactiveTextColor">#71717A</Color>
             <SolidColorBrush x:Key="SegmentInactiveTextBrush" Color="{DynamicResource SegmentInactiveTextColor}"/>
-            <Color x:Key="SegmentTrackColor">#08000000</Color>
-            <Color x:Key="SegmentSelectionColor">#EEFFFFFF</Color>
+            <Color x:Key="SegmentTrackColor">#E9E9EC</Color>
+            <Color x:Key="SegmentSelectionColor">#FFFFFF</Color>
             <Color x:Key="SwitchOnColor">#628EF7</Color><SolidColorBrush x:Key="SwitchOnBrush" Color="{DynamicResource SwitchOnColor}"/>
             <Color x:Key="SwitchOffColor">#B3D1D1D6</Color>
             <SolidColorBrush x:Key="SegmentTrackBrush" Color="{DynamicResource SegmentTrackColor}"/>
@@ -25,11 +25,11 @@
             <Color x:Key="AccentPressedColor">#233FA6</Color>
             <Color x:Key="AccentLightColor">#DEFFFFFF</Color>
             <Color x:Key="ShellPanelColor">#70FFFFFF</Color><SolidColorBrush x:Key="ShellPanelBrush" Color="{DynamicResource ShellPanelColor}"/>
-            <Color x:Key="PlotSurfaceColor">#80FAFAFA</Color><SolidColorBrush x:Key="PlotSurfaceBrush" Color="{DynamicResource PlotSurfaceColor}"/>
+            <Color x:Key="PlotSurfaceColor">#FCFCFD</Color><SolidColorBrush x:Key="PlotSurfaceBrush" Color="{DynamicResource PlotSurfaceColor}"/>
             <Color x:Key="MicaPanelColor">#0CFFFFFF</Color>
-            <Color x:Key="MicaCardColor">#70FFFFFF</Color>
+            <Color x:Key="MicaCardColor">#F7F7FA</Color>
             <Color x:Key="MicaStrongColor">#88FFFFFF</Color>
-            <Color x:Key="MeshGatewayColor">#88FFFFFF</Color>
+            <Color x:Key="MeshGatewayColor">#FCFCFD</Color>
             <SolidColorBrush x:Key="MeshGatewayBrush" Color="{DynamicResource MeshGatewayColor}"/>
             <Color x:Key="SurfaceColor">#70FFFFFF</Color>
             <Color x:Key="SurfaceStrongColor">#88FFFFFF</Color>
@@ -75,9 +75,9 @@
             <Color x:Key="ProgressErrorColor">#E6FEE2E2</Color>
             <Color x:Key="ListItemColor">#98FFFFFF</Color>
             <Color x:Key="ListItemHoverColor">#C0FFFFFF</Color>
-            <Color x:Key="DeviceListItemColor">#99FFFFFF</Color>
-            <Color x:Key="DeviceListItemSelectedColor">#C0FFFFFF</Color>
-            <Color x:Key="DeviceListItemHoverColor">#BFFFFFFF</Color>
+            <Color x:Key="DeviceListItemColor">#F7F7FA</Color>
+            <Color x:Key="DeviceListItemSelectedColor">#FFFFFF</Color>
+            <Color x:Key="DeviceListItemHoverColor">#FAFAFA</Color>
             <Color x:Key="DeviceListItemSelectedHoverColor">#00FFFFFF</Color>
             <Color x:Key="OnlineCardColor">#84D9F8E6</Color>
             <Color x:Key="OfflineCardColor">#84FFEAEA</Color>
@@ -89,12 +89,12 @@
             <Color x:Key="StatusOfflineTextColor">#B64141</Color>
             <Color x:Key="TimelineOnlineDotColor">#6CE09B</Color>
             <Color x:Key="TimelineOfflineDotColor">#FF9183</Color>
-            <Color x:Key="TimelineItemColor">#40FFFFFF</Color>
+            <Color x:Key="TimelineItemColor">#FCFCFD</Color>
             <Color x:Key="CardShadowColor">#0F000000</Color>
             <Color x:Key="DurationShadowColor">#14000000</Color>
             <Color x:Key="TimelineItemBorderColor">#70D6D6D6</Color>
             <Color x:Key="TimelineLineColor">#A8A8A8</Color>
-            <Color x:Key="TimelineDurationColor">#80FAFAFA</Color>
+            <Color x:Key="TimelineDurationColor">#FFFFFF</Color>
             <Color x:Key="ScrollThumbColor">#4D666666</Color>
             <Color x:Key="ScrollThumbHoverColor">#8F666666</Color>
             <Color x:Key="TrafficUploadColor">#FF9876</Color>

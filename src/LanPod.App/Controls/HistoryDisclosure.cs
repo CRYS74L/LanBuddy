@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using Point = System.Windows.Point;
 using Size = System.Windows.Size;
 
 namespace LanPod.Controls;
@@ -18,23 +17,11 @@ public sealed class HistoryDisclosure : Decorator
     private double _fullHeight;
     private int _generation;
     private bool _resetPending;
-    // The next (hidden) row begins after an 8 DIP gap. Keep its face outside the reveal.
+    // Leave the same shadow gutter as the web reveal. Hidden rows are clipped
+    // individually, so their shadows cannot bleed into the space above the button.
     protected override Geometry GetLayoutClip(Size layoutSlotSize) =>
         RenderSize.Height <= 0 ? Geometry.Empty :
-        new RectangleGeometry(new Rect(-16, -12, RenderSize.Width + 32, RenderSize.Height + 19));
-
-    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
-    {
-        base.OnRenderSizeChanged(sizeInfo);
-        if (!sizeInfo.HeightChanged) return;
-        // With collapsed rows, the next row casts a shadow into the gap too.
-        // Fade only the gap, leaving the displayed content fully opaque.
-        var edge = RenderSize.Height;
-        var fade = new LinearGradientBrush(Colors.Black, Colors.Transparent,
-            new Point(0, edge), new Point(0, edge + 7)) { MappingMode = BrushMappingMode.Absolute };
-        fade.Freeze();
-        OpacityMask = fade;
-    }
+        new RectangleGeometry(new Rect(-18, -18, RenderSize.Width + 36, RenderSize.Height + 36));
 
     // Blend into a gentler start as the moving edge travels farther.
     private sealed class HistoryEase(bool opening, double weight) : IEasingFunction
@@ -83,6 +70,7 @@ public sealed class HistoryDisclosure : Decorator
         if(_resetPending){_resetPending=false;SetValue(DisplayedCountProperty,(double)VisibleCount);}
         var displayed=(double)GetValue(DisplayedCountProperty);
         var panel=FindHistoryPanel(Child);
+        panel?.SetRevealCount((int)Math.Ceiling(displayed));
         var height=panel is not null ? panel.HeightForCount(displayed) : TotalCount>0 ? _fullHeight*Math.Clamp(displayed/TotalCount,0,1) : 0;
         // Clip the final row's trailing gap; the card owns the action spacing.
         return new Size(Child.DesiredSize.Width,Math.Max(0,height-8));

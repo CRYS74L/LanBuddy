@@ -19,6 +19,15 @@ public sealed class SessionHistoryPanel : VirtualizingPanel
     private double[] _offsets=[0];
     private double _measuredWidth=double.NaN;
     private bool _arranged;
+    private int _revealCount = int.MaxValue;
+
+    internal void SetRevealCount(int count)
+    {
+        if (_revealCount == count) return;
+        _revealCount = count;
+        InvalidateArrange();
+    }
+
     public SessionHistoryPanel()
     {
         Loaded += (_,_) =>
@@ -114,7 +123,9 @@ public sealed class SessionHistoryPanel : VirtualizingPanel
         foreach(UIElement child in InternalChildren)
         {
             var index=owner.ItemContainerGenerator.IndexFromContainer(child);
-            if(index>=0 && index<_heights.Length)child.Arrange(new Rect(0,_offsets[index],finalSize.Width,_heights[index]));
+            if (index < 0 || index >= _heights.Length) continue;
+            child.Clip = index < _revealCount ? null : Geometry.Empty;
+            child.Arrange(new Rect(0, _offsets[index], finalSize.Width, _heights[index]));
         }
         if(!_arranged)
         {
