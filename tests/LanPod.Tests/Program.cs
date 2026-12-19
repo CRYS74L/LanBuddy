@@ -2041,8 +2041,8 @@ var trayMenuThread = new Thread(() =>
                 selectionWindow.RemoveDeviceConfirmBorder.Background,
                 selectionWindow.FindResource("ConfirmSurfaceBrush")) &&
             Equals(
-                selectionWindow.RemoveDeviceConfirmBorder.BorderBrush,
-                selectionWindow.FindResource("BorderBrush"));
+                selectionWindow.RemoveDeviceConfirmBorder.ShadowColor,
+                selectionWindow.FindResource("CardShadowColor"));
         var removeConfirmAnimationStarted =
             Math.Abs(
                 (removeConfirmScale?.ScaleX ?? 0d) - 0.96d) <= 0.01d &&

@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
+using Point = System.Windows.Point;
 using Size = System.Windows.Size;
 
 namespace LanPod.Controls;
@@ -16,7 +18,24 @@ public sealed class HistoryDisclosure : Decorator
     private double _fullHeight;
     private int _generation;
     private bool _resetPending;
-    public HistoryDisclosure() { ClipToBounds=true; }
+    // The next (hidden) row begins after an 8 DIP gap. Keep its face outside the reveal.
+    protected override Geometry GetLayoutClip(Size layoutSlotSize) =>
+        RenderSize.Height <= 0 ? Geometry.Empty :
+        new RectangleGeometry(new Rect(-16, -12, RenderSize.Width + 32, RenderSize.Height + 19));
+
+    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+    {
+        base.OnRenderSizeChanged(sizeInfo);
+        if (!sizeInfo.HeightChanged) return;
+        // With collapsed rows, the next row casts a shadow into the gap too.
+        // Fade only the gap, leaving the displayed content fully opaque.
+        var edge = RenderSize.Height;
+        var fade = new LinearGradientBrush(Colors.Black, Colors.Transparent,
+            new Point(0, edge), new Point(0, edge + 7)) { MappingMode = BrushMappingMode.Absolute };
+        fade.Freeze();
+        OpacityMask = fade;
+    }
+
     // Blend into a gentler start as the moving edge travels farther.
     private sealed class HistoryEase(bool opening, double weight) : IEasingFunction
     {

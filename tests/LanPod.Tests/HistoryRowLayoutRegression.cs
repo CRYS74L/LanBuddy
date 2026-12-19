@@ -6,6 +6,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using LanPod;
 using LanPod.Models;
+using LanPod.Controls;
 using LanPod.Services;
 
 internal static class HistoryRowLayoutRegression
@@ -60,7 +61,19 @@ internal static class HistoryRowLayoutRegression
                             "Duration is clipped by an underestimated history row height.");
                     }
                     Require(ToolTipService.GetToolTip(window.OlderHistoryToggle) is null, "History action still has a hover tooltip.");
-                    Require(window.OlderHistoryToggle.BorderBrush == app.FindResource("TimelineItemBorderBrush") && window.OlderHistoryToggle.BorderThickness == new Thickness(1), "History action outline differs from its adjacent record card.");
+                    var panel = (FrameworkElement)window.SessionHistoryCard.Child;
+                    var clip = VisualTreeHelper.GetClip(panel);
+                    var origin = window.SessionHistoryDisclosure.TranslatePoint(new Point(), panel);
+                    Require(clip == null || clip.Bounds.Contains(new Rect(origin.X - 12, origin.Y - 8,
+                        window.SessionHistoryDisclosure.ActualWidth + 24, window.SessionHistoryDisclosure.ActualHeight + 14)),
+                        "History layout clips the shadow at fractional DPI.");
+                    var toggle = window.OlderHistoryToggle;
+                    var shadow = (RoundedCardBorder)toggle.Template.FindName("CircleShadow", toggle);
+                    Require(shadow.ShadowColor.A == (mode == ThemeService.DarkMode ? 54 : 15) &&
+                            shadow.ShadowColor == window.SessionHistoryCard.ShadowColor &&
+                            badges.All(b => b is RoundedCardBorder { ShadowKind: CardShadowKind.Duration } badge &&
+                                badge.ShadowColor.A == (mode == ThemeService.DarkMode ? 72 : 20)),
+                        "History action, card or duration shadow does not follow the theme.");
                     for (var i = 1; i < badges.Take(3).Count(); i++)
                     {
                         var previous = (FrameworkElement)VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(badges[i - 1]));
@@ -75,7 +88,7 @@ internal static class HistoryRowLayoutRegression
                     if (width is 380 or 500) Capture(window.SessionHistoryCard, mode, width);
                     if (width == 500 && !deepChecked) { VerifyDeepHistory(window); deepChecked = true; }
                 }
-                Console.WriteLine("History layout PASS: every duration stays alongside complete dates; light/dark 380/500/600/1180, mixed date lengths, outline and no hover tooltip.");
+                Console.WriteLine("History layout PASS: every duration stays alongside complete dates; light/dark 380/500/600/1180, mixed date lengths, themed shadows and no hover tooltip.");
             }
             catch (Exception exception) { failure = exception; }
             finally { window?.PrepareForExit(); window?.Close(); app?.Shutdown(); }
@@ -133,7 +146,7 @@ internal static class HistoryRowLayoutRegression
             details.Children.Add(new LanPod.Controls.HistoryDateTextBlock { DateText = dateText });
             details.Children.Add(new TextBlock { Text = "23:59" });
         }
-        var badge = new Border
+        var badge = new RoundedCardBorder
         {
             Style = (Style)app.FindResource("TimelineDurationBadgeStyle"),
             Child = new TextBlock { Text = "3652058\u2009天\u200923\u2009小时", FontSize = 14 }

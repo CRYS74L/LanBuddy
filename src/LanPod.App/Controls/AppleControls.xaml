@@ -64,9 +64,9 @@
         </Setter>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="controls:SegmentedControl">
             <Grid>
-                <Border CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource CapsuleRadius}}" Background="{DynamicResource SegmentTrackBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"/>
+                <controls:RoundedCardBorder CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource CapsuleRadius}}" Background="{DynamicResource SegmentTrackBrush}" ShadowKind="Inset" ShadowColor="{DynamicResource CardShadowColor}"/>
                 <Grid Margin="{x:Static controls:SegmentedControl.TrackPadding}">
-                    <Border x:Name="PART_Indicator" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource CapsuleRadius}}" HorizontalAlignment="Left" Background="{DynamicResource SegmentSelectionBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" IsHitTestVisible="False">
+                    <Border x:Name="PART_Indicator" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource CapsuleRadius}}" HorizontalAlignment="Left" Background="{DynamicResource SegmentSelectionBrush}" IsHitTestVisible="False">
                         <Border.Effect><DropShadowEffect BlurRadius="5" ShadowDepth="1" Opacity="0.12"/></Border.Effect>
                     </Border>
                     <ItemsPresenter/>

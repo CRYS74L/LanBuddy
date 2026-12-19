@@ -90,6 +90,8 @@
             <Color x:Key="TimelineOnlineDotColor">#6CE09B</Color>
             <Color x:Key="TimelineOfflineDotColor">#FF9183</Color>
             <Color x:Key="TimelineItemColor">#40FFFFFF</Color>
+            <Color x:Key="CardShadowColor">#0F000000</Color>
+            <Color x:Key="DurationShadowColor">#14000000</Color>
             <Color x:Key="TimelineItemBorderColor">#70D6D6D6</Color>
             <Color x:Key="TimelineLineColor">#A8A8A8</Color>
             <Color x:Key="TimelineDurationColor">#80FAFAFA</Color>
@@ -511,17 +513,18 @@
                 </Setter>
             </Style>
 
-            <Style x:Key="CardStyle" TargetType="Border">
+            <Style x:Key="CardStyle" TargetType="controls:RoundedCardBorder">
                 <Setter Property="Background" Value="{DynamicResource MicaCardBrush}"/>
-                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="ShadowColor" Value="{DynamicResource CardShadowColor}"/>
                 <Setter Property="BorderThickness" Value="1"/>
                 <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
                 <Setter Property="Padding" Value="18"/>
             </Style>
 
-            <Style x:Key="TimelineDurationBadgeStyle" TargetType="Border">
+            <Style x:Key="TimelineDurationBadgeStyle" TargetType="controls:RoundedCardBorder">
                 <Setter Property="Background" Value="{DynamicResource TimelineDurationBrush}"/>
-                <Setter Property="BorderBrush" Value="{DynamicResource TimelineItemBorderBrush}"/>
+                <Setter Property="ShadowKind" Value="Duration"/>
+                <Setter Property="ShadowColor" Value="{DynamicResource DurationShadowColor}"/>
                 <Setter Property="BorderThickness" Value="1"/>
                 <Setter Property="CornerRadius" Value="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource CapsuleRadius}}"/>
                 <Setter Property="Padding" Value="17,0"/>

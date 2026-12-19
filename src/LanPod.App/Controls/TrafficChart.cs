@@ -717,7 +717,7 @@ public sealed class TrafficChart : FrameworkElement
             isDark ? (byte)0xF5 : (byte)0x20,
             isDark ? (byte)0xFB : (byte)0x34);
         var titleBrush = WithOpacity(foreground, 0.7);
-        var borderPen = new Pen(WithOpacity(LabelBrush, 0.28), 0.5);
+
 
         var title = CreateFormattedText(
             sample.Timestamp.ToString("HH:mm:ss", CultureInfo.CurrentCulture),
@@ -776,7 +776,8 @@ public sealed class TrafficChart : FrameworkElement
         boxX = Math.Clamp(frame.TooltipX, left, Math.Max(left, right - boxWidth));
         boxY = frame.TooltipY;
         var box = new Rect(boxX, boxY, boxWidth, boxHeight);
-        drawingContext.DrawRoundedRectangle(background, borderPen, box, 7, 7);
+        RoundedCardBorder.DrawShadow(drawingContext, box, 7, isDark ? (byte)54 : (byte)15);
+        drawingContext.DrawRoundedRectangle(background, null, box, 7, 7);
         var textX = boxX + paddingX;
         var textY = boxY + paddingY;
         drawingContext.DrawText(title, new Point(textX, textY));
