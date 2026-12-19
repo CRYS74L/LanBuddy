@@ -784,7 +784,15 @@ var iconLeft = window.ShellAppIcon.TranslatePoint(new Point(),window.SidebarExpa
         update.Invoke(window,[many,true]);Pump(100);
         foreach(var expected in new[]{18,33,47})
         {
-            toggle.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));Pump(500);
+            window.DetailPanel.ScrollToBottom(); Pump(80);
+            var before = reveal.ActualHeight;
+            toggle.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent)); Pump(170);
+            var early = reveal.ActualHeight;
+            Pump(170);
+            var middle = reveal.ActualHeight;
+            Pump(420);
+            Require(before < early && early < middle && middle < reveal.ActualHeight &&
+                early - before < (reveal.ActualHeight - before) * .5, "长列表展开应缓慢起步并持续移动");
             Require(window.VisibleHistoryCount==expected,$"每次最多新增十五段会话，应显示 {expected} 条");
             Require(window.HasExpandedHistory==(expected==47),"只有全部记录展开后才能收起");
             Require((glyph.Angle>179)==(expected==47),"部分展开保持向下符号，全部展开才切换向上符号");
@@ -793,7 +801,13 @@ var iconLeft = window.ShellAppIcon.TranslatePoint(new Point(),window.SidebarExpa
             update.Invoke(window,[many,false]);Pump(30);Require(window.VisibleHistoryCount==expected,"轮询刷新必须保留分页进度");
         }
         Require(toggle.Visibility==Visibility.Visible && window.HasExpandedHistory,"全部展开后同一按钮应切换为收起");
-        collapse.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));Pump(450);
+        window.DetailPanel.ScrollToBottom(); Pump(100);
+        var opened = reveal.ActualHeight;
+        collapse.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent)); Pump(410);
+        Require(reveal.ActualHeight > collapsed + (opened - collapsed) * .2 &&
+            reveal.ActualHeight < opened - (opened - collapsed) * .2, "长列表收起中段应持续过渡");
+        Pump(570);
+        Require(Math.Abs(reveal.ActualHeight - collapsed) < 1, "长列表收起后应恢复三行高度");
         Require(window.VisibleHistoryCount==3,"收起应恢复最近三条");
         Require(Math.Abs(glyph.Angle)<.01,"收起后应恢复展开符号");
         update.Invoke(window,[other,true]);Pump(150);
@@ -803,9 +817,13 @@ var iconLeft = window.ShellAppIcon.TranslatePoint(new Point(),window.SidebarExpa
         Require(relativeDates.Length>0,"混合日期宽度用例应已实现并显示在视觉树中");
         foreach(var date in relativeDates)
         {
-            Require(date.Parent is StackPanel,"每个端点的日期与时间应独立排版");
-            var line=(StackPanel)date.Parent;var time=line.Children.OfType<TextBlock>().Last();
-            Require(Math.Abs(time.TranslatePoint(new Point(),line).X-date.ActualWidth-10)<=1,"相对日期与时间应保持固定十像素间距");
+            Require(date.Parent is SessionHistoryDetails,"每个端点的日期与时间应独立排版");
+            var line=(SessionHistoryDetails)date.Parent;
+            var index=line.Children.IndexOf(date);
+            Require(index is 1 or 4,"日期应属于离线或上线端点");
+            var time=(TextBlock)line.Children[index+1];
+            var offset=time.TranslatePoint(new Point(),date);
+            Require(Math.Abs(offset.Y)<=1 && Math.Abs(offset.X-date.ActualWidth-10)<=1,"相对日期与时间应保持固定十像素间距");
         }
         window.DetailPanel.ScrollToVerticalOffset(300);Pump(100);Capture(window,"history-collapsed.png",ThemeService.LightMode);
         toggle.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));Pump(500);Capture(window,"history-expanded.png",ThemeService.LightMode);

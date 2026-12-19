@@ -17,6 +17,20 @@ public sealed class HistoryDisclosure : Decorator
     private int _generation;
     private bool _resetPending;
     public HistoryDisclosure() { ClipToBounds=true; }
+    // Blend into a gentler start as the moving edge travels farther.
+    private sealed class HistoryEase(bool opening, double weight) : IEasingFunction
+    {
+        private readonly IEasingFunction _short = opening
+            ? new QuinticEase { EasingMode = EasingMode.EaseOut }
+            : new CubicEase { EasingMode = EasingMode.EaseInOut };
+
+        public double Ease(double t)
+        {
+            var gentle = (1 - Math.Cos(Math.PI * t)) / 2;
+            return (1 - weight) * _short.Ease(t) + weight * gentle;
+        }
+    }
+
     private static void CountChanged(DependencyObject source,DependencyPropertyChangedEventArgs args)
     {
         var host=(HistoryDisclosure)source;
@@ -25,8 +39,15 @@ public sealed class HistoryDisclosure : Decorator
         var generation=++host._generation;
         host.BeginAnimation(DisplayedCountProperty,null);host.SetValue(DisplayedCountProperty,target);
         if(host._resetPending || !host.IsLoaded || !SystemParameters.ClientAreaAnimation)return;
-        var animation=new DoubleAnimation(current,target,TimeSpan.FromMilliseconds(target>current?420:320))
-        {EasingFunction=target>current ? new QuinticEase {EasingMode=EasingMode.EaseOut} : new CubicEase {EasingMode=EasingMode.EaseInOut}};
+        var distance = Math.Abs(target - current);
+        var weight = Math.Clamp((distance - 3) / 12, 0, 1);
+        var opening = target > current;
+        var duration = (opening ? 420 : 320) + (opening ? 240 : 320) * weight
+            + Math.Clamp((distance - 15) * 7, 0, 240);
+        var animation = new DoubleAnimation(current, target, TimeSpan.FromMilliseconds(duration))
+        {
+            EasingFunction = new HistoryEase(opening, weight)
+        };
         animation.Completed+=(_,_)=>{if(generation==host._generation)host.BeginAnimation(DisplayedCountProperty,null);};
         host.BeginAnimation(DisplayedCountProperty,animation,HandoffBehavior.SnapshotAndReplace);
     }

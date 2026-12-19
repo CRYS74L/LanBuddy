@@ -393,28 +393,30 @@ function renderSessions(userAction = false) {
   $("history-reveal").style.height = height + "px";
   if (userAction && !reduced.matches) {
     if (count < 3) return;
+    // Use remaining travel, including mid-flight reversals.
+    const stride = (last.offsetTop - list.firstElementChild.offsetTop) / (count - 1);
+    const distance = Math.abs(height - oldHeight) / Math.max(1, stride);
+    const weight = Math.min(1, Math.max(0, (distance - 3) / 12));
+    const opening = height > oldHeight;
+    const duration = (opening ? 420 : 320) + (opening ? 240 : 320) * weight
+      + Math.min(240, Math.max(0, (distance - 15) * 7));
     animate(
       $("history-reveal"),
-      Array.from({ length: 121 }, (_, i) => ({
-        offset: i / 120,
-        height:
-          oldHeight +
-          (height - oldHeight) *
-            (height > oldHeight
-              ? nativeEase.quinticOut(i / 120)
-              : nativeEase.cubicInOut(i / 120)) +
-          "px",
-      })),
-      {
-        duration: height > oldHeight ? 420 : 320,
-        easing: "linear",
-      },
+      Array.from({ length: 121 }, (_, i) => {
+        const t = i / 120;
+        const short = opening ? nativeEase.quinticOut(t) : nativeEase.cubicInOut(t);
+        const gentle = (1 - Math.cos(Math.PI * t)) / 2;
+        const progress = short + (gentle - short) * weight;
+        return { offset: t, height: oldHeight + (height - oldHeight) * progress + "px" };
+      }),
+      { duration, easing: "linear" },
     ).then(() => {
       if (generation === state.history) {
         for (let i = 0; i < list.children.length; i++)
           list.children[i].hidden = i >= count;
         $("history-reveal").dataset.shown = count;
         $("history-reveal").style.height = height + "px";
+        scheduleLayout();
         updateScrollMask($("device-page"));
       }
     });
@@ -1713,7 +1715,7 @@ function scheduleLayout() {
           header.clientWidth && !compact.matches,
       );
     }
-    layoutSessions();
+    if (!motion.has($("history-reveal"))) layoutSessions();
     layoutMeshLinks();
     const list = $("session-list"),
       last = [...list.children].filter((row) => !row.hidden).at(-1);
@@ -1733,7 +1735,6 @@ for (const el of [
   $("network-metadata"),
   $("traffic-heading"),
   $("traffic-metrics"),
-  $("history-reveal"),
   $("mesh-list"),
 ])
   observer.observe(el);
