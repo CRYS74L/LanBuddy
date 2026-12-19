@@ -328,11 +328,6 @@
                 </ControlTemplate></Setter.Value></Setter>
             </Style>
 
-            <Style x:Key="CrispTextStyle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
-                <Setter Property="TextOptions.TextRenderingMode" Value="Auto"/>
-                <Setter Property="TextOptions.TextHintingMode" Value="Fixed"/>
-            </Style>
             <CornerRadius x:Key="CardCornerRadius">24</CornerRadius>
             <Style TargetType="TextBox">
                 <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>

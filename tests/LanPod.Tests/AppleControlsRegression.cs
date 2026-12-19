@@ -85,7 +85,7 @@ var shellIcon = new BitmapImage(); shellIcon.BeginInit(); shellIcon.CacheOption=
                 if(editingOnly) { VerifyTextEditing(window); return; }
                 if (historyOnly) { VerifyHistoryDisclosure(window); return; }
                 if (appearanceOnly) { VerifyStatusAppearance(window); return; }
-                if (visualPolishOnly) { VerifyVisualPolish(window); return; }
+                if (visualPolishOnly) { VerifyTitleRendering(window); VerifyVisualPolish(window); return; }
                 if (sidebarPolishOnly) { VerifySidebarPolish(window); return; }
                 if (restoredWindowOnly) { VerifyRestoredWindow(window); return; }
                 if (performanceOnly) { ProfileDeviceTransitions(window); return; }
@@ -973,6 +973,23 @@ var iconLeft = window.ShellAppIcon.TranslatePoint(new Point(),window.SidebarExpa
         if(failures.Count>0)throw new InvalidOperationException(string.Join("; ",failures));
     }
 
+    private static void VerifyTitleRendering(MainWindow window)
+    {
+        var style = (Style)window.FindResource("DetailSectionTitleStyle");
+        var sections = Descendants<TextBlock>(window.DetailPanel).Where(t => t.Style == style).ToArray();
+        Require(sections.Length >= 3, "未找到设备详情分区标题");
+        foreach (var title in sections.Append(window.ShellAppName).Append(window.DetailDeviceNameText))
+        {
+            Require(TextOptions.GetTextFormattingMode(title) == TextFormattingMode.Ideal &&
+                    TextOptions.GetTextRenderingMode(title) == TextRenderingMode.Auto &&
+                    TextOptions.GetTextHintingMode(title) == TextHintingMode.Auto,
+                $"标题应沿用正文的平滑渲染设置: {title.Text}");
+        }
+        Require(window.ShellAppName.GetType() == typeof(TextBlock), "应用名应直接绘制，不叠加轮廓");
+        Require(window.DetailDeviceNameText.TextTrimming == TextTrimming.CharacterEllipsis &&
+                window.DetailDeviceNameText.TextWrapping == TextWrapping.NoWrap, "长设备名应单行省略");
+    }
+
     private static void VerifyVisualPolish(MainWindow window)
     {
         KeepTestPopupsOffDesktop(window);
@@ -992,33 +1009,34 @@ var iconLeft = window.ShellAppIcon.TranslatePoint(new Point(),window.SidebarExpa
         window.DeviceFilterSegments.SelectedIndex=1;Pump(550);
         window.DeviceFilterSegments.SelectedIndex=0;Pump(60);
         var incoming=Descendants<ScrollViewer>(window.DeviceListTransition).First();
-        var outgoing=Descendants<ScrollViewer>(window.DeviceList).First();
+        ScrollViewer ActiveViewer() => Descendants<ScrollViewer>(window.DeviceList).First();
         FrameworkElement Mask(ScrollViewer v)=>(FrameworkElement)v.Template.FindName("DeviceViewportMask",v);
         Console.WriteLine($"Incoming scrollable={incoming.ScrollableHeight} height={Mask(incoming).ActualHeight}, gradient={string.Join(';',((LinearGradientBrush)Mask(incoming).OpacityMask).GradientStops.Select(s=>$"{s.Offset:F4}:{s.Color.A}"))}");
         var incomingTail=((LinearGradientBrush)Mask(incoming).OpacityMask).GradientStops[^2].Offset;
         var incomingOffset=incoming.VerticalOffset;
         Pump(350);Capture(window,"polish-filter-end.png",ThemeService.LightMode);
         Pump(150);
-        var settledTail=((LinearGradientBrush)Mask(outgoing).OpacityMask).GradientStops[^2].Offset;
+        Check(ReferenceEquals(ActiveViewer(), incoming), "Handoff must retain the incoming viewport");
+        var settledTail=((LinearGradientBrush)Mask(ActiveViewer()).OpacityMask).GradientStops[^2].Offset;
         Check(Math.Abs(incomingTail-settledTail)<.0001,"进入列表与交接后的渐变范围一致");
-        Check(Math.Abs(incomingOffset-outgoing.VerticalOffset)<.1,"交接后应保持进入列表的滚动位置");
-        Console.WriteLine($"Handoff offset incoming={incomingOffset}, primary={outgoing.VerticalOffset}");
+        Check(Math.Abs(incomingOffset-ActiveViewer().VerticalOffset)<.1,"交接后应保持进入列表的滚动位置");
+        Console.WriteLine($"Handoff offset incoming={incomingOffset}, primary={ActiveViewer().VerticalOffset}");
         // The clip must move with its content during a horizontal transition.
         var mover=window.GetDeviceListMotion(window.DeviceList);
-        Check(ReferenceEquals(mover,Mask(outgoing)),"横向切换应移动包含渐变的完整视口");
+        Check(ReferenceEquals(mover,Mask(ActiveViewer())),"横向切换应移动包含渐变的完整视口");
         var elapsed=typeof(LanPod.ViewModels.DeviceItemViewModel).GetProperty("OfflineElapsedText");
         Check(elapsed is not null,"离线列表应显示多久之前离线");
-        outgoing.ScrollToVerticalOffset(40);Pump(100);
+        ActiveViewer().ScrollToVerticalOffset(40);Pump(100);
         window.DeviceFilterSegments.SelectedIndex=1;Pump(550);
         window.DeviceFilterSegments.SelectedIndex=0;Pump(60);
-        var expected=incoming.VerticalOffset;
+        var expected=Descendants<ScrollViewer>(window.DeviceListTransition).First().VerticalOffset;
         Pump(550);
-        Check(Math.Abs(outgoing.VerticalOffset-expected)<.1,$"之前滚动过的列表交接后不能跳位: {expected}/{outgoing.VerticalOffset}");
+        Check(Math.Abs(ActiveViewer().VerticalOffset-expected)<.1,$"之前滚动过的列表交接后不能跳位: {expected}/{ActiveViewer().VerticalOffset}");
         for(var iteration=0;iteration<4;iteration++)
         {
             window.DeviceFilterSegments.SelectedIndex=1;Pump(80);
             window.DeviceFilterSegments.SelectedIndex=0;Pump(650);
-            Check(Math.Abs(outgoing.VerticalOffset)<.1,"快速反向切换后保持进入列表位置");
+            Check(Math.Abs(ActiveViewer().VerticalOffset)<.1,"快速反向切换后保持进入列表位置");
         }
         var now=DateTimeOffset.Now;
         Check(LanPod.ViewModels.DeviceItemViewModel.FormatRelativeTime(null,now)=="时间未知" &&
