@@ -122,7 +122,7 @@ internal static class DetailResponsiveLayoutRegression
     {
         bool dark = mode == ThemeService.DarkMode;
         var outer = dark ? Color.FromArgb(0xA4,36,36,36) : Color.FromArgb(0x70,255,255,255);
-        var inner = dark ? Color.FromArgb(0xC0,58,58,60) : Color.FromArgb(0x80,255,255,255);
+        var inner = dark ? Color.FromArgb(0xC0,43,43,45) : Color.FromArgb(0x80,255,255,255);
         var text = ((SolidColorBrush)window.FindResource("TextBrush")).Color;
         var plot = (Border)VisualTreeHelper.GetParent(Descendants<TrafficChart>(window.TrafficSummaryCard).Single());
         var metrics = window.TrafficMetricsGrid.Children.OfType<Border>().ToArray();

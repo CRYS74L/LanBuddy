@@ -1162,8 +1162,8 @@ var trayMenuThread = new Thread(() =>
             lightOfflineDot == System.Windows.Media.Color.FromRgb(0xFF, 0x91, 0x83) &&
             darkOnlineDot == System.Windows.Media.Color.FromRgb(0x6C, 0xE0, 0x9B) &&
             darkOfflineDot == System.Windows.Media.Color.FromRgb(0xFF, 0x91, 0x83) &&
-            darkTimelineItem == System.Windows.Media.Color.FromArgb(0xB0, 0x3A, 0x3A, 0x3C) &&
-            darkTimelineDuration == System.Windows.Media.Color.FromArgb(0xB0, 0x48, 0x48, 0x4A) &&
+            darkTimelineItem == System.Windows.Media.Color.FromArgb(0xB0, 0x2B, 0x2B, 0x2D) &&
+            darkTimelineDuration == System.Windows.Media.Color.FromArgb(0xB0, 0x33, 0x33, 0x35) &&
             darkCaptionHover == System.Windows.Media.Color.FromArgb(0x52, 0x00, 0x00, 0x00) &&
             lightTimelineDuration.R == lightTimelineDuration.G &&
             lightTimelineDuration.G == lightTimelineDuration.B &&

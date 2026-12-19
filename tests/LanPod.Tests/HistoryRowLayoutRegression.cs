@@ -200,6 +200,25 @@ internal static class HistoryRowLayoutRegression
         segments.Items.Add(new SegmentItem());
         segments.Items.Add(new SegmentItem());
         segments.SelectedIndex = 0;
+        if (dark)
+        {
+            // Compare interior pixels on the same backdrop, away from the shadows.
+            var levels = new Canvas();
+            card.Child = levels;
+            foreach (var (key, left, width) in new[] { ("PlotSurfaceBrush", 0, 70), ("TimelineItemBrush", 230, 125) })
+            {
+                var layer = new Border { Width = width, Height = 50, Background = (Brush)app.FindResource(key) };
+                Canvas.SetLeft(layer, left);
+                levels.Children.Add(layer);
+                if (key == "TimelineItemBrush")
+                    layer.Child = new Border { Width = 55, HorizontalAlignment = HorizontalAlignment.Right,
+                        Background = (Brush)app.FindResource("TimelineDurationBrush") };
+            }
+            var row = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(18),
+                Background = (Brush)app.FindResource("DeviceListItemBrush") };
+            Canvas.SetTop(row, 172);
+            canvas.Children.Add(row);
+        }
         canvas.Children.Add(card);
         canvas.Children.Add(segments);
         Canvas.SetLeft(card, 40); Canvas.SetTop(card, 32);
@@ -220,12 +239,21 @@ internal static class HistoryRowLayoutRegression
         void VerifyBlend(int background)
         {
             int face = dark ? Blend(background, 36, 0xA4) : Blend(background, 255, 0x70);
-            int track = dark ? Blend(background, 35, 0xB8) : Blend(background, 0, 0x08);
+            int track = dark ? Blend(background, 48, 0x90) : Blend(background, 0, 0x08);
+            if (dark)
+                Require(Red(320, 190) == Red(18, 190), "The idle track must match the device capsule over either backdrop.");
             int selected = dark ? Blend(track, 62, 0xCC) : Blend(track, 255, 0xEE);
             Require(Math.Abs(Red(200, 60) - face) <= 1 && Math.Abs(Red(320, 190) - track) <= 1 &&
                     Math.Abs(Red(140, 190) - selected) <= 2, $"Desktop material lost transparency in {mode}.");
         }
         VerifyBlend(backdrop.R);
+        if (dark)
+        {
+            int outer = Red(200, 75), plot = Red(90, 75), row = Red(320, 75), duration = Red(390, 75);
+            Require(plot - outer is >= 3 and <= 8 && row - outer is >= 3 and <= 8 &&
+                    duration - row is >= 3 and <= 8 && Math.Abs(plot - row) <= 1,
+                $"Uneven dark layers: outer={outer}, plot={plot}, row={row}, duration={duration}.");
+        }
         var original = Red(200, 60);
         var alternate = dark ? Colors.White : Colors.Black;
         canvas.Background = new SolidColorBrush(alternate);
