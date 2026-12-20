@@ -60,7 +60,10 @@ try {
     if ($registration.DisplayName -ne 'LanBuddy' -or $server.'(default)' -ne ('"' + (Join-Path $applicationDirectory 'LanBuddy.exe') + '" ----AppNotificationActivated:') -or
         -not $registration.IconUri.StartsWith((Join-Path $applicationDirectory 'Data\'), [StringComparison]::OrdinalIgnoreCase) -or
         -not (Test-Path -LiteralPath $registration.IconUri)) { throw 'First launch did not automatically register notifications with its local icon and root executable.' }
-    if (-not $shortcutExisted -and (Test-Path -LiteralPath $shortcutPath)) { throw 'First launch created an unsolicited Start menu shortcut.' }
+    if (-not (Test-Path -LiteralPath $shortcutPath)) { throw 'Shell notification identity shortcut is missing.' }
+    $shell = New-Object -ComObject Shell.Application
+    $item = $shell.NameSpace((Split-Path -Parent $shortcutPath)).ParseName('LanBuddy.lnk')
+    if ($item.ExtendedProperty('System.AppUserModel.ID') -ne 'CRYS74L.LanBuddy') { throw 'Shell shortcut is not bound to the notification identity.' }
     if (-not (Test-Path -LiteralPath (Join-Path $applicationDirectory 'Data\.initialized'))) { throw 'First launch did not initialize its Data directory.' }
     $window = $application.MainWindowHandle
     $runtime = Split-Path -Parent $application.Path
@@ -87,7 +90,7 @@ try {
     $entries = @(Get-ChildItem -LiteralPath $applicationDirectory -Force)
     if ($entries.Count -ne 2 -or (@($entries.Name | Sort-Object) -join ',') -ne 'Data,LanBuddy.exe') { throw 'Portable root does not contain exactly EXE and Data.' }
     if (Get-ChildItem -LiteralPath (Join-Path $applicationDirectory 'Data') -Filter Data -Directory -Recurse) { throw 'Application data was nested inside the runtime.' }
-    [pscustomobject]@{ Version=(Get-Item -LiteralPath $ExecutablePath).VersionInfo.ProductVersion; FromExeOnly=$true; FirstLaunch=$true; AutomaticNotificationRegistration=$true; NoNewStartMenuEntry=$true; LocalRuntimes=$true; SingleInstance=$true; Relocation=$true; BackgroundStartup=$true; CacheReused=$true; RootEntries=2 }
+    [pscustomobject]@{ Version=(Get-Item -LiteralPath $ExecutablePath).VersionInfo.ProductVersion; FromExeOnly=$true; FirstLaunch=$true; AutomaticNotificationRegistration=$true; ShellIdentityShortcut=$true; LocalRuntimes=$true; SingleInstance=$true; Relocation=$true; BackgroundStartup=$true; CacheReused=$true; RootEntries=2 }
 }
 finally {
     Stop-Portable

@@ -25,7 +25,10 @@ internal static class WindowsNotificationRegistration
             ?? throw new InvalidOperationException("Windows 通知激活器注册缺失。"));
         var executablePath = AppStoragePaths.ExecutablePath;
         var shortcutPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), $"{displayName}.lnk");
-        NotificationShortcut.RemoveLegacy(shortcutPath, AppUserModelId);
+        // Shell resolves sender attribution from its app catalog. Registry-only
+        // registration can display the raw AUMID and no icon after a rename.
+        Directory.CreateDirectory(Path.GetDirectoryName(shortcutPath)!);
+        NotificationShortcut.Ensure(shortcutPath, AppUserModelId, executablePath, activator);
 
         // The SDK reuses an activator registered by an earlier app location.
         // Portable moves must also update the executable used by toast clicks.
