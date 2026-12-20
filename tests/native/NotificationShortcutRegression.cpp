@@ -21,7 +21,7 @@ static void CreateShortcut(const fs::path& path, PCWSTR identity) {
     Check(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link)));
     Check(link->QueryInterface(IID_PPV_ARGS(&properties)));
     Check(link->QueryInterface(IID_PPV_ARGS(&file)));
-    Check(link->SetPath(L"C:\\Fictional\\LanPod.exe"));
+    Check(link->SetPath(L"C:\\Fictional\\LanBuddy.exe"));
     if (identity) {
         Check(InitPropVariantFromString(identity, &value));
         Check(properties->SetValue(PKEY_AppUserModel_ID, value));
@@ -42,19 +42,19 @@ int wmain(int argc, wchar_t** argv) {
         if (!module) throw std::runtime_error("Cannot load native notification module");
         auto remove = reinterpret_cast<RemoveShortcut>(GetProcAddress(module, "LanRemoveLegacyNotificationShortcut"));
         if (!remove) throw std::runtime_error("Missing cleanup export");
-        auto shortcut = directory / L"LanPod.lnk";
-        if (remove(shortcut.c_str(), L"CRYS74L.LanPod") != S_FALSE || fs::exists(directory))
+        auto shortcut = directory / L"LanBuddy.lnk";
+        if (remove(shortcut.c_str(), L"CRYS74L.LanBuddy") != S_FALSE || fs::exists(directory))
             throw std::runtime_error("Clean launch created an external shortcut directory");
         fs::create_directories(directory);
-        CreateShortcut(shortcut, L"CRYS74L.LanPod");
-        Check(remove(shortcut.c_str(), L"CRYS74L.LanPod"));
+        CreateShortcut(shortcut, L"CRYS74L.LanBuddy");
+        Check(remove(shortcut.c_str(), L"CRYS74L.LanBuddy"));
         if (fs::exists(shortcut)) throw std::runtime_error("Owned legacy shortcut was retained");
         CreateShortcut(shortcut, L"OtherVendor.Application");
-        if (remove(shortcut.c_str(), L"CRYS74L.LanPod") != S_FALSE || !fs::exists(shortcut))
+        if (remove(shortcut.c_str(), L"CRYS74L.LanBuddy") != S_FALSE || !fs::exists(shortcut))
             throw std::runtime_error("Foreign shortcut was removed");
         fs::remove(shortcut);
         CreateShortcut(shortcut, nullptr);
-        if (remove(shortcut.c_str(), L"CRYS74L.LanPod") != S_FALSE || !fs::exists(shortcut))
+        if (remove(shortcut.c_str(), L"CRYS74L.LanBuddy") != S_FALSE || !fs::exists(shortcut))
             throw std::runtime_error("Unmarked user shortcut was removed");
         fs::remove_all(directory);
         FreeLibrary(module); CoUninitialize();

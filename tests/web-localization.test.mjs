@@ -1,13 +1,13 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { applyLocalization, getLanguage, t } from "../src/LanPod.App/Web/localization.js";
-import { relativeDate, relativeTime, duration, dateRange, sessionsMarkup } from "../src/LanPod.App/Web/ui.js";
+import { applyLocalization, getLanguage, t } from "../src/LanBuddy.App/Web/localization.js";
+import { relativeDate, relativeTime, duration, dateRange, sessionsMarkup } from "../src/LanBuddy.App/Web/ui.js";
 
 const decode = (value) => value.replace(/&(amp|lt|gt|quot|apos);/g, (_, name) =>
   ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[name]);
 function strings(suffix = "") {
-  const xml = readFileSync(new URL(`../src/LanPod.App/Resources/Strings${suffix}.resx`, import.meta.url), "utf8");
+  const xml = readFileSync(new URL(`../src/LanBuddy.App/Resources/Strings${suffix}.resx`, import.meta.url), "utf8");
   return Object.fromEntries([...xml.matchAll(/<data name="([^"]+)"[^>]*><value>([\s\S]*?)<\/value><\/data>/g)]
     .map((match) => [decode(match[1]), decode(match[2])]));
 }
@@ -17,10 +17,10 @@ afterEach(() => applyLocalization("zh-Hans", neutral));
 test("all four languages have matching resources and cover every desktop and static web label", () => {
   for (const suffix of ["", ".zh-Hant", ".ja", ".en"])
     assert.deepEqual(Object.keys(strings(suffix)).sort(), Object.keys(neutral).sort());
-  const xaml = readFileSync(new URL("../src/LanPod.App/MainWindow.xaml", import.meta.url), "utf8");
+  const xaml = readFileSync(new URL("../src/LanBuddy.App/MainWindow.xaml", import.meta.url), "utf8");
   for (const match of xaml.matchAll(/\{DynamicResource '?Text\.([^}'"]+)'?\}/g))
     assert.ok(Object.hasOwn(neutral, decode(match[1])), match[1]);
-  const html = readFileSync(new URL("../src/LanPod.App/Web/index.html", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../src/LanBuddy.App/Web/index.html", import.meta.url), "utf8");
   for (const match of html.matchAll(/data-i18n(?:-aria-label)?="([^"]+)"/g))
     assert.ok(Object.hasOwn(neutral, decode(match[1])), match[1]);
   for (const match of html.matchAll(/<(span|button|h1|h2|a|div)(\s[^<>]*?)?>(\s*[^<>]*?[\p{Script=Han}][^<>]*?)<\/\1\s*>/gu))

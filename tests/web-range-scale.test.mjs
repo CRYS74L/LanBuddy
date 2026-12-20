@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TrafficChart, ChartHoverMotion, trafficCurveValue, ChartValueMotion, ChartTimeline, ChartSamplingClock } from "../src/LanPod.App/Web/chart.js";
+import { TrafficChart, ChartHoverMotion, trafficCurveValue, ChartValueMotion, ChartTimeline, ChartSamplingClock } from "../src/LanBuddy.App/Web/chart.js";
 
 // Exercise the production frame update and SVG transform with a controlled clock.
 function fixture(t, duration, highPeak = [510, 540]) {

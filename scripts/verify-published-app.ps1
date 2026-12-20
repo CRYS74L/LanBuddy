@@ -5,10 +5,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
-if (-not $ExecutablePath) { $ExecutablePath = Join-Path $projectRoot 'dist\LanPod\LanPod.exe' }
+if (-not $ExecutablePath) { $ExecutablePath = Join-Path $projectRoot 'dist\LanBuddy\LanBuddy.exe' }
 $ExecutablePath = (Resolve-Path -LiteralPath $ExecutablePath).Path
-if (Get-Process -Name LanPod -ErrorAction SilentlyContinue) { throw 'Exit LanPod before verifying a primary launch.' }
-foreach ($name in @('LanPod','LanDeviceMonitor')) {
+if (Get-Process -Name LanBuddy -ErrorAction SilentlyContinue) { throw 'Exit LanBuddy before verifying a primary launch.' }
+foreach ($name in @('LanBuddy','LanDeviceMonitor')) {
     if (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "$name\state.json")) {
         throw 'Migrate the existing legacy installation before verifying a new-user launch.'
     }
@@ -16,21 +16,21 @@ foreach ($name in @('LanPod','LanDeviceMonitor')) {
 $testDirectory = Join-Path $projectRoot ".tools\portable-verification\$([guid]::NewGuid().ToString('N'))"
 $applicationDirectory = Join-Path $testDirectory '初始位置 带空格'
 New-Item -ItemType Directory -Path $applicationDirectory -Force | Out-Null
-Copy-Item -LiteralPath $ExecutablePath -Destination (Join-Path $applicationDirectory 'LanPod.exe')
-$shortcutPath = Join-Path ([Environment]::GetFolderPath('Programs')) 'LanPod.lnk'
+Copy-Item -LiteralPath $ExecutablePath -Destination (Join-Path $applicationDirectory 'LanBuddy.exe')
+$shortcutPath = Join-Path ([Environment]::GetFolderPath('Programs')) 'LanBuddy.lnk'
 $shortcutExisted = Test-Path -LiteralPath $shortcutPath
 $launcher = $null
 $application = $null
 
 function Start-Portable([bool]$background) {
-    $start = @{ FilePath = (Join-Path $applicationDirectory 'LanPod.exe'); PassThru = $true; WindowStyle = 'Hidden' }
+    $start = @{ FilePath = (Join-Path $applicationDirectory 'LanBuddy.exe'); PassThru = $true; WindowStyle = 'Hidden' }
     if ($background) { $start.ArgumentList = '--background' }
     $script:launcher = Start-Process @start
     $script:application = $null
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     do {
         if ($launcher.HasExited) { throw "Portable launcher exited early: $($launcher.ExitCode)" }
-        $child = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($launcher.Id) AND Name='LanPod.exe'"
+        $child = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($launcher.Id) AND Name='LanBuddy.exe'"
         if ($child) { $script:application = Get-Process -Id $child.ProcessId -ErrorAction Stop }
         if ($application -and ($background -or $application.MainWindowHandle -ne 0)) { break }
         Start-Sleep -Milliseconds 200
@@ -52,12 +52,12 @@ try {
     Start-Portable $false
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     do {
-        $registration = Get-ItemProperty -LiteralPath 'HKCU:\Software\Classes\AppUserModelId\CRYS74L.LanPod' -ErrorAction SilentlyContinue
+        $registration = Get-ItemProperty -LiteralPath 'HKCU:\Software\Classes\AppUserModelId\CRYS74L.LanBuddy' -ErrorAction SilentlyContinue
         $server = if ($registration.CustomActivator) { Get-ItemProperty -LiteralPath "HKCU:\Software\Classes\CLSID\$($registration.CustomActivator)\LocalServer32" -ErrorAction SilentlyContinue }
-        if ($registration.DisplayName -eq 'LanPod' -and $server.'(default)' -eq ('"' + (Join-Path $applicationDirectory 'LanPod.exe') + '" ----AppNotificationActivated:')) { break }
+        if ($registration.DisplayName -eq 'LanBuddy' -and $server.'(default)' -eq ('"' + (Join-Path $applicationDirectory 'LanBuddy.exe') + '" ----AppNotificationActivated:')) { break }
         Start-Sleep -Milliseconds 200
     } while ((Get-Date) -lt $deadline)
-    if ($registration.DisplayName -ne 'LanPod' -or $server.'(default)' -ne ('"' + (Join-Path $applicationDirectory 'LanPod.exe') + '" ----AppNotificationActivated:') -or
+    if ($registration.DisplayName -ne 'LanBuddy' -or $server.'(default)' -ne ('"' + (Join-Path $applicationDirectory 'LanBuddy.exe') + '" ----AppNotificationActivated:') -or
         -not $registration.IconUri.StartsWith((Join-Path $applicationDirectory 'Data\'), [StringComparison]::OrdinalIgnoreCase) -or
         -not (Test-Path -LiteralPath $registration.IconUri)) { throw 'First launch did not automatically register notifications with its local icon and root executable.' }
     if (-not $shortcutExisted -and (Test-Path -LiteralPath $shortcutPath)) { throw 'First launch created an unsolicited Start menu shortcut.' }
@@ -69,7 +69,7 @@ try {
     if ($modules.Count -ne 2 -or ($modules | Where-Object { -not $_.FileName.StartsWith($runtime, [StringComparison]::OrdinalIgnoreCase) })) {
         throw 'The bundled application did not load its local .NET and Windows App SDK runtimes.'
     }
-    $secondary = Start-Process -FilePath (Join-Path $applicationDirectory 'LanPod.exe') -PassThru -WindowStyle Hidden
+    $secondary = Start-Process -FilePath (Join-Path $applicationDirectory 'LanBuddy.exe') -PassThru -WindowStyle Hidden
     if (-not $secondary.WaitForExit($TimeoutSeconds * 1000) -or $secondary.ExitCode -ne 0) { throw 'Single-instance handoff failed.' }
     $application.Refresh()
     if ($application.HasExited -or $application.MainWindowHandle -ne $window) { throw 'Single-instance handoff lost the primary window.' }
@@ -85,7 +85,7 @@ try {
     $runtime = Split-Path -Parent $application.Path
     if ((Get-Item -LiteralPath (Join-Path $runtime '.complete')).LastWriteTimeUtc -ne $marker) { throw 'Moving the application unnecessarily re-extracted the runtime.' }
     $entries = @(Get-ChildItem -LiteralPath $applicationDirectory -Force)
-    if ($entries.Count -ne 2 -or (@($entries.Name | Sort-Object) -join ',') -ne 'Data,LanPod.exe') { throw 'Portable root does not contain exactly EXE and Data.' }
+    if ($entries.Count -ne 2 -or (@($entries.Name | Sort-Object) -join ',') -ne 'Data,LanBuddy.exe') { throw 'Portable root does not contain exactly EXE and Data.' }
     if (Get-ChildItem -LiteralPath (Join-Path $applicationDirectory 'Data') -Filter Data -Directory -Recurse) { throw 'Application data was nested inside the runtime.' }
     [pscustomobject]@{ Version=(Get-Item -LiteralPath $ExecutablePath).VersionInfo.ProductVersion; FromExeOnly=$true; FirstLaunch=$true; AutomaticNotificationRegistration=$true; NoNewStartMenuEntry=$true; LocalRuntimes=$true; SingleInstance=$true; Relocation=$true; BackgroundStartup=$true; CacheReused=$true; RootEntries=2 }
 }

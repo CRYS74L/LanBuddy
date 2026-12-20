@@ -21,6 +21,7 @@ TestResults/
 credentials/
 runtime-data/
 Data/
+.LanBuddy-data-*/
 .LanPod-data-*/
 
 # Windows / 临时文件

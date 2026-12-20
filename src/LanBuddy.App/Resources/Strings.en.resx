@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="返回" xml:space="preserve"><value>Back</value></data>
+  <data name="返回设备列表" xml:space="preserve"><value>Back to devices</value></data>
+  <data name="最小化" xml:space="preserve"><value>Minimize</value></data>
+  <data name="最大化" xml:space="preserve"><value>Maximize</value></data>
+  <data name="还原" xml:space="preserve"><value>Restore</value></data>
+  <data name="关闭" xml:space="preserve"><value>Close</value></data>
+  <data name="收起侧栏" xml:space="preserve"><value>Collapse sidebar</value></data>
+  <data name="展开侧栏" xml:space="preserve"><value>Expand sidebar</value></data>
+  <data name="设备状态筛选" xml:space="preserve"><value>Filter devices by status</value></data>
+  <data name="在线设备" xml:space="preserve"><value>Online devices</value></data>
+  <data name="在线" xml:space="preserve"><value>Online</value></data>
+  <data name="离线设备" xml:space="preserve"><value>Offline devices</value></data>
+  <data name="离线" xml:space="preserve"><value>Offline</value></data>
+  <data name="上线" xml:space="preserve"><value>Online</value></data>
+  <data name="尚未连接" xml:space="preserve"><value>Not connected</value></data>
+  <data name="已连接" xml:space="preserve"><value>Connected</value></data>
+  <data name="等待刷新" xml:space="preserve"><value>Waiting for update</value></data>
+  <data name="路由器" xml:space="preserve"><value>Router</value></data>
+  <data name="设置" xml:space="preserve"><value>Settings</value></data>
+  <data name="调整设备栏宽度" xml:space="preserve"><value>Resize device sidebar</value></data>
+  <data name="连接信息" xml:space="preserve"><value>Connection</value></data>
+  <data name="连接状态" xml:space="preserve"><value>Status</value></data>
+  <data name="连接类型" xml:space="preserve"><value>Connection type</value></data>
+  <data name="IP 地址" xml:space="preserve"><value>IP address</value></data>
+  <data name="MAC 地址" xml:space="preserve"><value>MAC address</value></data>
+  <data name="流量统计" xml:space="preserve"><value>Traffic</value></data>
+  <data name="流量统计时间区间" xml:space="preserve"><value>Traffic time range</value></data>
+  <data name="1 分钟" xml:space="preserve"><value>1 min</value></data>
+  <data name="5 分钟" xml:space="preserve"><value>5 min</value></data>
+  <data name="10 分钟" xml:space="preserve"><value>10 min</value></data>
+  <data name="流量统计曲线" xml:space="preserve"><value>Traffic chart</value></data>
+  <data name="下载速度" xml:space="preserve"><value>Download speed</value></data>
+  <data name="上传速度" xml:space="preserve"><value>Upload speed</value></data>
+  <data name="下载总量统计" xml:space="preserve"><value>Total download</value></data>
+  <data name="下载总量" xml:space="preserve"><value>Total download</value></data>
+  <data name="上传总量统计" xml:space="preserve"><value>Total upload</value></data>
+  <data name="上传总量" xml:space="preserve"><value>Total upload</value></data>
+  <data name="上下线历史" xml:space="preserve"><value>Connection history</value></data>
+  <data name="离线时间" xml:space="preserve"><value>Disconnected</value></data>
+  <data name="上线时间" xml:space="preserve"><value>Connected</value></data>
+  <data name="设备设置" xml:space="preserve"><value>Device settings</value></data>
+  <data name="自定义名称" xml:space="preserve"><value>Custom name</value></data>
+  <data name="留空时使用自动识别名称" xml:space="preserve"><value>Leave blank to use the detected name</value></data>
+  <data name="设备类型与图标" xml:space="preserve"><value>Device type and icon</value></data>
+  <data name="当设备上下线时，推送 Windows 通知" xml:space="preserve"><value>Send Windows notifications when this device connects or disconnects</value></data>
+  <data name="设备管理" xml:space="preserve"><value>Device management</value></data>
+  <data name="移除该设备" xml:space="preserve"><value>Remove device</value></data>
+  <data name="确认移除？历史记录会保留，再次上线后会重新显示。" xml:space="preserve"><value>Remove this device? Its history is kept, and it will reappear when it reconnects.</value></data>
+  <data name="取消" xml:space="preserve"><value>Cancel</value></data>
+  <data name="确认移除" xml:space="preserve"><value>Remove</value></data>
+  <data name="路由器与上网信息" xml:space="preserve"><value>Router and internet</value></data>
+  <data name="正在读取" xml:space="preserve"><value>Loading</value></data>
+  <data name="刷新" xml:space="preserve"><value>Refresh</value></data>
+  <data name="正在读取上网信息…" xml:space="preserve"><value>Loading internet information…</value></data>
+  <data name="网络连接" xml:space="preserve"><value>Network connection</value></data>
+  <data name="子网掩码" xml:space="preserve"><value>Subnet mask</value></data>
+  <data name="默认网关" xml:space="preserve"><value>Default gateway</value></data>
+  <data name="WAN 地址" xml:space="preserve"><value>WAN address</value></data>
+  <data name="WAN 网关" xml:space="preserve"><value>WAN gateway</value></data>
+  <data name="LAN 地址" xml:space="preserve"><value>LAN address</value></data>
+  <data name="LAN 前缀" xml:space="preserve"><value>LAN prefix</value></data>
+  <data name="Mesh 网络" xml:space="preserve"><value>Mesh network</value></data>
+  <data name="暂无 Mesh 节点" xml:space="preserve"><value>No Mesh nodes</value></data>
+  <data name="Mesh 节点" xml:space="preserve"><value>Mesh node</value></data>
+  <data name="Mesh 节点" xml:space="preserve"><value>Mesh node</value></data>
+  <data name="连接设备" xml:space="preserve"><value>Devices</value></data>
+  <data name="主路由" xml:space="preserve"><value>Main router</value></data>
+  <data name="有线回程" xml:space="preserve"><value>Wired backhaul</value></data>
+  <data name="无线回程" xml:space="preserve"><value>Wireless backhaul</value></data>
+  <data name="路由器操作" xml:space="preserve"><value>Router actions</value></data>
+  <data name="重启路由器" xml:space="preserve"><value>Restart router</value></data>
+  <data name="重启期间设备会暂时断网，应用会持续显示恢复进度" xml:space="preserve"><value>Devices will briefly lose connectivity. Recovery progress will appear here.</value></data>
+  <data name="确认重启" xml:space="preserve"><value>Restart</value></data>
+  <data name="正在准备重启…" xml:space="preserve"><value>Preparing to restart…</value></data>
+  <data name="通用" xml:space="preserve"><value>General</value></data>
+  <data name="颜色主题" xml:space="preserve"><value>Color theme</value></data>
+  <data name="跟随系统" xml:space="preserve"><value>System</value></data>
+  <data name="浅色模式" xml:space="preserve"><value>Light</value></data>
+  <data name="深色模式" xml:space="preserve"><value>Dark</value></data>
+  <data name="界面语言" xml:space="preserve"><value>Interface language</value></data>
+  <data name="开机启动" xml:space="preserve"><value>Start with Windows</value></data>
+  <data name="路由器连接" xml:space="preserve"><value>Router connection</value></data>
+  <data name="路由器地址" xml:space="preserve"><value>Router address</value></data>
+  <data name="例如 192.168.31.1" xml:space="preserve"><value>e.g. 192.168.31.1</value></data>
+  <data name="管理员密码" xml:space="preserve"><value>Administrator password</value></data>
+  <data name="输入管理员密码" xml:space="preserve"><value>Enter administrator password</value></data>
+  <data name="输入新密码可替换已保存的密码" xml:space="preserve"><value>Enter a new password to replace the saved password</value></data>
+  <data name="通知" xml:space="preserve"><value>Notifications</value></data>
+  <data name="定时免打扰" xml:space="preserve"><value>Scheduled quiet hours</value></data>
+  <data name="免打扰时段" xml:space="preserve"><value>Quiet hours</value></data>
+  <data name="免打扰开始时间" xml:space="preserve"><value>Quiet hours start</value></data>
+  <data name="至" xml:space="preserve"><value>to</value></data>
+  <data name="免打扰结束时间" xml:space="preserve"><value>Quiet hours end</value></data>
+  <data name="当新设备上线时，推送 Windows 通知" xml:space="preserve"><value>Send Windows notifications when a new device connects</value></data>
+  <data name="当新设备上线时，推送 Windows 通知" xml:space="preserve"><value>Send Windows notifications when a new device connects</value></data>
+  <data name="当 IPv6 连接类型不是 Native 时，推送 Windows 通知" xml:space="preserve"><value>Send Windows notifications when the IPv6 connection type is not Native</value></data>
+  <data name="当 IPv6 连接类型不是 Native 时，推送 Windows 通知" xml:space="preserve"><value>Send Windows notifications when the IPv6 connection type is not Native</value></data>
+  <data name="局域网访问" xml:space="preserve"><value>LAN access</value></data>
+  <data name="允许局域网访问" xml:space="preserve"><value>Allow LAN access</value></data>
+  <data name="开启后显示访问地址" xml:space="preserve"><value>Enable to show the access address</value></data>
+  <data name="局域网访问地址" xml:space="preserve"><value>LAN access address</value></data>
+  <data name="复制链接" xml:space="preserve"><value>Copy link</value></data>
+  <data name="在 GitHub 查看项目" xml:space="preserve"><value>View project on GitHub</value></data>
+  <data name="在 GitHub 查看 LanBuddy" xml:space="preserve"><value>View LanBuddy on GitHub</value></data>
+  <data name="未知" xml:space="preserve"><value>Unknown</value></data>
+  <data name="无法打开 GitHub 仓库：{0}" xml:space="preserve"><value>Could not open the GitHub repository. {0}</value></data>
+  <data name="首次使用，请输入小米路由器管理员密码。" xml:space="preserve"><value>Enter your Xiaomi router administrator password to get started.</value></data>
+  <data name="正在连接路由器…" xml:space="preserve"><value>Connecting to router…</value></data>
+  <data name="连接异常，正在重试" xml:space="preserve"><value>Connection error, retrying</value></data>
+  <data name="路由器连接异常" xml:space="preserve"><value>Router connection error</value></data>
+  <data name="连接异常：{0}" xml:space="preserve"><value>Connection error. {0}</value></data>
+  <data name="更新于 {0:HH:mm:ss}" xml:space="preserve"><value>Updated {0:HH:mm:ss}</value></data>
+  <data name="最多再展示十五条上下线记录" xml:space="preserve"><value>Show up to 15 more records</value></data>
+  <data name="收起到最近三条上下线记录" xml:space="preserve"><value>Collapse to the latest 3 records</value></data>
+  <data name="修改会自动保存" xml:space="preserve"><value>Changes are saved automatically</value></data>
+  <data name="网线接入" xml:space="preserve"><value>Ethernet</value></data>
+  <data name="网线" xml:space="preserve"><value>Ethernet</value></data>
+  <data name="访客 Wi-Fi" xml:space="preserve"><value>Guest Wi-Fi</value></data>
+  <data name="Mesh 接入" xml:space="preserve"><value>Mesh connection</value></data>
+  <data name="移除设备失败：{0}" xml:space="preserve"><value>Could not remove device. {0}</value></data>
+  <data name="正在自动保存…" xml:space="preserve"><value>Saving…</value></data>
+  <data name="已自动保存" xml:space="preserve"><value>Saved automatically</value></data>
+  <data name="保存失败：{0}" xml:space="preserve"><value>Could not save. {0}</value></data>
+  <data name="正在读取上网信息与 Mesh 节点…" xml:space="preserve"><value>Loading internet information and Mesh nodes…</value></data>
+  <data name="互联网已连接" xml:space="preserve"><value>Internet connected</value></data>
+  <data name="互联网未连接" xml:space="preserve"><value>Internet disconnected</value></data>
+  <data name="读取失败：{0}" xml:space="preserve"><value>Could not load. {0}</value></data>
+  <data name="正在向路由器发送重启指令…" xml:space="preserve"><value>Sending restart command to router…</value></data>
+  <data name="重启完成，路由器与互联网连接已恢复" xml:space="preserve"><value>Restart complete. Router and internet connectivity restored.</value></data>
+  <data name="重启未完成：{0}" xml:space="preserve"><value>Restart did not complete. {0}</value></data>
+  <data name="正在等待输入完成…" xml:space="preserve"><value>Waiting for input…</value></data>
+  <data name="请输入路由器地址" xml:space="preserve"><value>Enter the router address</value></data>
+  <data name="请输入管理员密码" xml:space="preserve"><value>Enter the administrator password</value></data>
+  <data name="正在连接并应用…" xml:space="preserve"><value>Connecting and applying…</value></data>
+  <data name="连接失败，请检查设置" xml:space="preserve"><value>Connection failed. Check your settings.</value></data>
+  <data name="已自动应用" xml:space="preserve"><value>Applied automatically</value></data>
+  <data name="自动应用失败：{0}" xml:space="preserve"><value>Could not apply automatically. {0}</value></data>
+  <data name="保存新设备通知设置失败：{0}" xml:space="preserve"><value>Could not save new-device notification settings. {0}</value></data>
+  <data name="免打扰时间格式不正确，请使用 24 小时制，例如 22:30。" xml:space="preserve"><value>Enter quiet hours in 24-hour format, e.g. 22:30.</value></data>
+  <data name="保存应用设置失败：{0}" xml:space="preserve"><value>Could not save application settings. {0}</value></data>
+  <data name="保存界面语言失败：{0}" xml:space="preserve"><value>Could not save interface language. {0}</value></data>
+  <data name="正在准备局域网访问；若 Windows 弹出授权，请允许此程序。" xml:space="preserve"><value>Preparing LAN access. Allow this app if Windows asks for authorization.</value></data>
+  <data name="暂未发现局域网连接，目前仅本机可访问。连接网络后重新开启。" xml:space="preserve"><value>No LAN connection found. Access is currently limited to this PC. Re-enable after connecting.</value></data>
+  <data name="未能开启网页访问，请重试。{0}" xml:space="preserve"><value>Could not enable web access. Try again. {0}</value></data>
+  <data name="链接已复制，手机打开即可查看。" xml:space="preserve"><value>Link copied. Open it on your phone to view.</value></data>
+  <data name="暂时无法复制，请直接选择链接复制。" xml:space="preserve"><value>Could not copy. Select and copy the link directly.</value></data>
+  <data name="上线于 {0}" xml:space="preserve"><value>Connected at {0}</value></data>
+  <data name="离线于 {0}" xml:space="preserve"><value>Disconnected at {0}</value></data>
+  <data name="尚无可确认的上线时间" xml:space="preserve"><value>Connection time unknown</value></data>
+  <data name="尚无可确认的离线时间" xml:space="preserve"><value>Disconnection time unknown</value></data>
+  <data name="时间未知" xml:space="preserve"><value>Time unknown</value></data>
+  <data name="刚刚" xml:space="preserve"><value>Just now</value></data>
+  <data name="{0} 分钟前" xml:space="preserve"><value>{0} min ago</value></data>
+  <data name="{0} 小时前" xml:space="preserve"><value>{0} h ago</value></data>
+  <data name="{0} 天前" xml:space="preserve"><value>{0} d ago</value></data>
+  <data name="尚无记录" xml:space="preserve"><value>No records</value></data>
+  <data name="暂无记录" xml:space="preserve"><value>No records</value></data>
+  <data name="当前在线" xml:space="preserve"><value>Currently online</value></data>
+  <data name="{0} 最后在线" xml:space="preserve"><value>Last online {0}</value></data>
+  <data name="今天" xml:space="preserve"><value>Today</value></data>
+  <data name="昨天" xml:space="preserve"><value>Yesterday</value></data>
+  <data name="前天" xml:space="preserve"><value>Two days ago</value></data>
+  <data name="{0} 天 {1} 小时" xml:space="preserve"><value>{0} d {1} h</value></data>
+  <data name="{0} 小时 {1} 分钟" xml:space="preserve"><value>{0} h {1} min</value></data>
+  <data name="{0} 分钟" xml:space="preserve"><value>{0} min</value></data>
+  <data name="MM 月 dd 日" xml:space="preserve"><value>MM/dd</value></data>
+  <data name="MM 月 dd 日 HH:mm" xml:space="preserve"><value>MM/dd HH:mm</value></data>
+  <data name="yyyy 年 MM 月 dd 日 HH:mm:ss" xml:space="preserve"><value>yyyy-MM-dd HH:mm:ss</value></data>
+  <data name="手机" xml:space="preserve"><value>Phone</value></data>
+  <data name="平板电脑" xml:space="preserve"><value>Tablet</value></data>
+  <data name="笔记本电脑" xml:space="preserve"><value>Laptop</value></data>
+  <data name="台式电脑" xml:space="preserve"><value>Desktop</value></data>
+  <data name="打印机" xml:space="preserve"><value>Printer</value></data>
+  <data name="智能音箱" xml:space="preserve"><value>Smart speaker</value></data>
+  <data name="灯" xml:space="preserve"><value>Light</value></data>
+  <data name="插座" xml:space="preserve"><value>Smart plug</value></data>
+  <data name="空调" xml:space="preserve"><value>Air conditioner</value></data>
+  <data name="监测设备" xml:space="preserve"><value>Monitor</value></data>
+  <data name="窗帘" xml:space="preserve"><value>Curtain</value></data>
+  <data name="传感器" xml:space="preserve"><value>Sensor</value></data>
+  <data name="电视" xml:space="preserve"><value>TV</value></data>
+  <data name="游戏设备" xml:space="preserve"><value>Gaming device</value></data>
+  <data name="摄像头" xml:space="preserve"><value>Camera</value></data>
+  <data name="其他设备" xml:space="preserve"><value>Other device</value></data>
+  <data name="小米路由器" xml:space="preserve"><value>Xiaomi router</value></data>
+  <data name="小爱音箱" xml:space="preserve"><value>XiaoAI speaker</value></data>
+  <data name="智能灯" xml:space="preserve"><value>Smart light</value></data>
+  <data name="空调伴侣" xml:space="preserve"><value>Air conditioner controller</value></data>
+  <data name="智能插座" xml:space="preserve"><value>Smart plug</value></data>
+  <data name="空气检测仪" xml:space="preserve"><value>Air quality monitor</value></data>
+  <data name="智能窗帘" xml:space="preserve"><value>Smart curtain</value></data>
+  <data name="等待监控数据" xml:space="preserve"><value>Waiting for monitoring data</value></data>
+  <data name="路由器正在重启，请保持应用开启…" xml:space="preserve"><value>Router restarting. Keep the app open…</value></data>
+  <data name="路由器已重启并恢复连接" xml:space="preserve"><value>Router restarted and connection restored</value></data>
+  <data name="路由器正在重启，已等待 {0} 秒…" xml:space="preserve"><value>Router restarting. Waiting {0} seconds…</value></data>
+  <data name="路由器重启等待超时，请稍后检查网络连接。" xml:space="preserve"><value>Router restart timed out. Check your network connection.</value></data>
+  <data name="路由器已启动，正在等待外网连接。" xml:space="preserve"><value>Router started. Waiting for internet connectivity.</value></data>
+  <data name="未启用" xml:space="preserve"><value>Disabled</value></data>
+  <data name="静态 IP" xml:space="preserve"><value>Static IP</value></data>
+  <data name="跳转到详情" xml:space="preserve"><value>Skip to details</value></data>
+  <data name="设备栏" xml:space="preserve"><value>Device sidebar</value></data>
+  <data name="设备列表" xml:space="preserve"><value>Device list</value></data>
+  <data name="设备详情" xml:space="preserve"><value>Device details</value></data>
+  <data name="展开上下线历史" xml:space="preserve"><value>Expand connection history</value></data>
+  <data name="该设备已不在列表中" xml:space="preserve"><value>This device is no longer in the list</value></data>
+  <data name="请求失败（{0}）" xml:space="preserve"><value>Request failed ({0})</value></data>
+  <data name="{0} 更新" xml:space="preserve"><value>Updated {0}</value></data>
+  <data name="连接中断，正在重试" xml:space="preserve"><value>Connection lost, retrying</value></data>
+  <data name="{0} 月 {1} 日" xml:space="preserve"><value>{0}/{1}</value></data>
+  <data name="暂无时长" xml:space="preserve"><value>No duration</value></data>
+  <data name="已复制" xml:space="preserve"><value>Copied</value></data>
+  <data name="请长按文字复制" xml:space="preserve"><value>Press and hold the text to copy</value></data>
+  <data name="已上线" xml:space="preserve"><value>Connected</value></data>
+  <data name="已离线" xml:space="preserve"><value>Disconnected</value></data>
+  <data name="新设备上线：{0}" xml:space="preserve"><value>New device connected. {0}</value></data>
+  <data name="发生时间：{0}" xml:space="preserve"><value>Time {0}</value></data>
+  <data name="当前 IPv6 连接类型不是 Native" xml:space="preserve"><value>IPv6 connection type is not Native</value></data>
+  <data name="当前连接类型：{0}" xml:space="preserve"><value>Current connection type. {0}</value></data>
+  <data name="Windows 系统通知测试" xml:space="preserve"><value>Windows notification test</value></data>
+  <data name="LanBuddy已将这条通知提交到 Windows。" xml:space="preserve"><value>LanBuddy sent this notification to Windows.</value></data>
+  <data name="路由器地址不能为空。" xml:space="preserve"><value>Router address is required.</value></data>
+  <data name="路由器地址格式不正确。" xml:space="preserve"><value>Invalid router address.</value></data>
+  <data name="请先输入路由器管理员密码。" xml:space="preserve"><value>Enter the router administrator password first.</value></data>
+  <data name="无法连接路由器，请检查地址和网络连接。" xml:space="preserve"><value>Could not connect to router. Check its address and your network connection.</value></data>
+  <data name="路由器登录页格式不受支持，未找到认证参数。" xml:space="preserve"><value>Unsupported router login page. Authentication parameters were not found.</value></data>
+  <data name="路由器管理员密码不正确。" xml:space="preserve"><value>Incorrect router administrator password.</value></data>
+  <data name="路由器登录失败（代码 {0}）。" xml:space="preserve"><value>Router login failed (code {0}).</value></data>
+  <data name="路由器登录成功，但未返回访问令牌。" xml:space="preserve"><value>Router login succeeded, but no access token was returned.</value></data>
+  <data name="路由器没有返回上网信息。" xml:space="preserve"><value>Router did not return internet information.</value></data>
+  <data name="未获取到有效的 Mesh 拓扑。" xml:space="preserve"><value>Could not retrieve a valid Mesh topology.</value></data>
+  <data name="Mesh 拓扑缺少有效的节点身份。" xml:space="preserve"><value>Mesh topology is missing valid node identities.</value></data>
+  <data name="路由器设备接口返回了不完整的数据。" xml:space="preserve"><value>Router device API returned incomplete data.</value></data>
+  <data name="无法读取路由器认证模式。" xml:space="preserve"><value>Could not read router authentication mode.</value></data>
+  <data name="路由器会话尚未建立。" xml:space="preserve"><value>Router session has not been established.</value></data>
+  <data name="读取路由器设备数据失败。" xml:space="preserve"><value>Could not read router device data.</value></data>
+  <data name="路由器返回了无法识别的数据。" xml:space="preserve"><value>Router returned unrecognized data.</value></data>
+  <data name="路由器接口返回错误（代码 {0}）。" xml:space="preserve"><value>Router API returned an error (code {0}).</value></data>
+  <data name="无法向路由器发送操作请求。" xml:space="preserve"><value>Could not send operation request to router.</value></data>
+  <data name="路由器返回了无法识别的操作结果。" xml:space="preserve"><value>Router returned an unrecognized operation result.</value></data>
+  <data name="路由器操作失败（代码 {0}）。" xml:space="preserve"><value>Router operation failed (code {0}).</value></data>
+  <data name="设备列表滚动条" xml:space="preserve"><value>Device list scrollbar</value></data>
+  <data name="设备详情滚动条" xml:space="preserve"><value>Device details scrollbar</value></data>
+  <data name="路由器信息滚动条" xml:space="preserve"><value>Router information scrollbar</value></data>
+  <data name="等待新的流量采样" xml:space="preserve"><value>Waiting for new traffic samples</value></data>
+  <data name="便携密码密钥文件缺失。请恢复完整的 Data 文件夹。" xml:space="preserve"><value>The portable password key is missing. Restore the complete Data folder.</value></data>
+  <data name="便携密码文件格式无效。" xml:space="preserve"><value>The portable password file is invalid.</value></data>
+  <data name="无法准备应用数据目录：{0}&#10;{1}" xml:space="preserve"><value>Could not prepare the application data folder: {0}
+{1}</value></data>
+  <data name="Windows 中的 LanBuddy 通知已关闭。" xml:space="preserve"><value>LanBuddy notifications are turned off in Windows.</value></data>
+</root>

@@ -11,7 +11,7 @@ $RuntimeDirectory = (Resolve-Path -LiteralPath $RuntimeDirectory).Path
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 if (-not $Compiler) { $Compiler = $env:LAN_TRAY_CXX }
 if (-not $Compiler) {
-    $shared = Join-Path ([IO.Directory]::GetParent($projectRoot).FullName) '【Common】\LLVM-MinGW\llvm-mingw-20260922-ucrt-x86_64\bin\clang++.exe'
+    $shared = Join-Path ([IO.Directory]::GetParent($projectRoot).Parent.FullName) '开发工具\LLVM-MinGW\llvm-mingw-20260922-ucrt-x86_64\bin\clang++.exe'
     $Compiler = if (Test-Path -LiteralPath $shared) { $shared } else { (Get-Command clang++.exe -ErrorAction Stop).Source }
 }
 $resourceCompiler = Join-Path (Split-Path -Parent $Compiler) 'llvm-rc.exe'
@@ -26,10 +26,10 @@ $entries = @(Get-ChildItem -LiteralPath $RuntimeDirectory -Recurse -Force)
 if ($entries | Where-Object {
     ($_.Attributes -band ([IO.FileAttributes]::ReparsePoint -bor [IO.FileAttributes]::Hidden)) -or
     $_.Name -in @('Data','state.json','window-placement.json','router-credentials.json','credential-key.bin','LOCAL_PRIVACY.md') -or
-    $_.Name -like '.LanPod-data-*' -or $_.Extension -in @('.pdb','.log','.db','.sqlite','.dmp','.bak','.env','.tmp')
+    $_.Name -like '.LanBuddy-data-*' -or $_.Extension -in @('.pdb','.log','.db','.sqlite','.dmp','.bak','.env','.tmp')
 }) { throw 'Runtime contains user data, links or debug artifacts.' }
 $files = @($entries | Where-Object { -not $_.PSIsContainer } | Sort-Object FullName)
-foreach ($required in @('LanPod.exe','coreclr.dll','hostfxr.dll','Microsoft.WindowsAppRuntime.dll','LanPod.TrayRuntime.dll','Assets\SystemIcon.png')) {
+foreach ($required in @('LanBuddy.exe','coreclr.dll','hostfxr.dll','Microsoft.WindowsAppRuntime.dll','LanBuddy.TrayRuntime.dll','Assets\SystemIcon.png')) {
     if (-not (Test-Path -LiteralPath (Join-Path $RuntimeDirectory $required) -PathType Leaf)) { throw "Portable runtime file missing: $required" }
 }
 $directives = [Collections.Generic.List[string]]::new()
@@ -58,11 +58,11 @@ $identity = (Get-FileHash -LiteralPath $cabinetPath -Algorithm SHA256).Hash.Subs
 [IO.File]::WriteAllText((Join-Path $buildDirectory 'identity.txt'), $identity, [Text.Encoding]::ASCII)
 $manifest = $files | ForEach-Object { "$($_.Length)`t$([IO.Path]::GetRelativePath($RuntimeDirectory, $_.FullName))" }
 [IO.File]::WriteAllText((Join-Path $buildDirectory 'files.txt'), ($manifest -join "`n"), [Text.Encoding]::ASCII)
-$project = [xml](Get-Content -LiteralPath (Join-Path $projectRoot 'src\LanPod.App\LanPod.App.csproj') -Raw)
+$project = [xml](Get-Content -LiteralPath (Join-Path $projectRoot 'src\LanBuddy.App\LanBuddy.App.csproj') -Raw)
 $version = [string]$project.Project.PropertyGroup.Version
 $fileVersion = ([version]$version).ToString(3).Replace('.', ',') + ',0'
-Copy-Item -LiteralPath (Join-Path $projectRoot 'src\LanPod.App\Assets\AppIcon.ico') -Destination (Join-Path $buildDirectory 'AppIcon.ico')
-Copy-Item -LiteralPath (Join-Path $projectRoot 'src\LanPod.App\app.manifest') -Destination (Join-Path $buildDirectory 'app.manifest')
+Copy-Item -LiteralPath (Join-Path $projectRoot 'src\LanBuddy.App\Assets\AppIcon.ico') -Destination (Join-Path $buildDirectory 'AppIcon.ico')
+Copy-Item -LiteralPath (Join-Path $projectRoot 'src\LanBuddy.App\app.manifest') -Destination (Join-Path $buildDirectory 'app.manifest')
 $resourceText = @(
     '1 ICON "AppIcon.ico"'
     '1 24 "app.manifest"'
@@ -77,12 +77,12 @@ $resourceText = @(
     'BEGIN'
     '  BLOCK "StringFileInfo" BEGIN'
     '    BLOCK "040904B0" BEGIN'
-    '      VALUE "CompanyName", "LanPod\0"'
-    '      VALUE "FileDescription", "LanPod\0"'
+    '      VALUE "CompanyName", "LanBuddy\0"'
+    '      VALUE "FileDescription", "LanBuddy\0"'
     "      VALUE `"FileVersion`", `"$version\0`""
-    '      VALUE "InternalName", "LanPod\0"'
-    '      VALUE "OriginalFilename", "LanPod.exe\0"'
-    '      VALUE "ProductName", "LanPod\0"'
+    '      VALUE "InternalName", "LanBuddy\0"'
+    '      VALUE "OriginalFilename", "LanBuddy.exe\0"'
+    '      VALUE "ProductName", "LanBuddy\0"'
     "      VALUE `"ProductVersion`", `"$version\0`""
     '      VALUE "LegalCopyright", "GPL-3.0-only\0"'
     '    END'
@@ -98,8 +98,8 @@ try {
     & $resourceCompiler /FO launcher.res launcher.rc
     if ($LASTEXITCODE -ne 0) { throw 'Portable resource compilation failed.' }
     & $Compiler '-std=c++20' '-O2' '-static' '-municode' '-mwindows' '-DUNICODE' '-D_UNICODE' `
-        (Join-Path $projectRoot 'src\LanPod.App\Native\PortableLauncher.cpp') 'launcher.res' `
-        '-o' (Join-Path $OutputDirectory 'LanPod.exe') '-lsetupapi' '-luser32'
+        (Join-Path $projectRoot 'src\LanBuddy.App\Native\PortableLauncher.cpp') 'launcher.res' `
+        '-o' (Join-Path $OutputDirectory 'LanBuddy.exe') '-lsetupapi' '-luser32'
     if ($LASTEXITCODE -ne 0) { throw 'Portable launcher build failed.' }
 } finally { Pop-Location }
-Write-Output "Single executable created: $(Join-Path $OutputDirectory 'LanPod.exe')"
+Write-Output "Single executable created: $(Join-Path $OutputDirectory 'LanBuddy.exe')"

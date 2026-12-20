@@ -2,7 +2,7 @@ param([string]$OutputDirectory)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $localDotnet = Join-Path $projectRoot '.tools\dotnet\dotnet.exe'
-$projectPath = Join-Path $projectRoot 'src\LanPod.App\LanPod.App.csproj'
+$projectPath = Join-Path $projectRoot 'src\LanBuddy.App\LanBuddy.App.csproj'
 $projectXml = [xml](Get-Content -Raw -Encoding UTF8 -LiteralPath $projectPath)
 $applicationName = [string]$projectXml.Project.PropertyGroup.AssemblyName
 $distDirectory = [System.IO.Path]::GetFullPath(
@@ -23,8 +23,8 @@ if (Test-Path -LiteralPath $outputDirectory) {
     if (Test-Path -LiteralPath (Join-Path $outputDirectory 'Data')) {
         throw "Publish output contains portable user data. Preserve Data before replacing the program: $outputDirectory"
     }
-    if (Get-ChildItem -LiteralPath $outputDirectory -Force | Where-Object { $_.Name -ne 'LanPod.exe' -or $_.PSIsContainer }) {
-        throw "Publish output must contain only LanPod.exe. Preserve or clean previous output first: $outputDirectory"
+    if (Get-ChildItem -LiteralPath $outputDirectory -Force | Where-Object { $_.Name -ne 'LanBuddy.exe' -or $_.PSIsContainer }) {
+        throw "Publish output must contain only LanBuddy.exe. Preserve or clean previous output first: $outputDirectory"
     }
 }
 

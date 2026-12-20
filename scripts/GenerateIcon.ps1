@@ -3,7 +3,7 @@ param()
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $assetsDirectory =
-    Join-Path $projectRoot 'src\LanPod.App\Assets'
+    Join-Path $projectRoot 'src\LanBuddy.App\Assets'
 [System.IO.Directory]::CreateDirectory($assetsDirectory) | Out-Null
 
 Add-Type -AssemblyName PresentationCore

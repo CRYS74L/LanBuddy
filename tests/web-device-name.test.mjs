@@ -4,7 +4,7 @@ import {
   deviceNameParts,
   deviceNameMarkup,
   sessionsMarkup,
-} from "../src/LanPod.App/Web/ui.js";
+} from "../src/LanBuddy.App/Web/ui.js";
 
 test("mixed device-name boundaries use one-fifth spaces while existing English words remain intact", () => {
   for (const [name, expected] of [

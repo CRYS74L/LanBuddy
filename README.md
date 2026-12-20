@@ -1,6 +1,8 @@
-# LanPod
+# LanBuddy
 
 > 你的局域网设备助手
+
+项目长期要求见 [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md)。正式部署目录为 `E:\工具\LanBuddy`，仅保留最新一版程序及当前使用的 `Data`；升级后自动清理已停用的旧运行依赖，不累积版本副本。
 
 一个面向 Windows 11 的原生桌面工具，通过小米路由器管理接口查看局域网设备。
 
@@ -31,7 +33,7 @@
 
 ## 使用
 
-1. 将 Windows x64 便携包解压到可写文件夹，打开其中的 `LanPod.exe`。首次启动会将随 EXE 提供的运行依赖展开到 `Data\Runtime`，后续启动直接复用，无需另外安装 .NET 或 Windows App SDK。
+1. 将 Windows x64 便携包解压到可写文件夹，打开其中的 `LanBuddy.exe`。首次启动会将随 EXE 提供的运行依赖展开到 `Data\Runtime`，后续启动直接复用，无需另外安装 .NET 或 Windows App SDK。
 2. 首次运行时在“设置”中输入路由器地址与管理员密码。
 3. 在左侧选择设备，即可查看实时网速、累计用量、连接信息和上下线历史。
 4. 在“设备设置”中修改显示名称、类型和图标，并为指定设备开启上线或离线通知；修改后立即生效。
@@ -40,9 +42,9 @@
 7. 在“设置”中可选择是否随 Windows 登录自动启动；从登录计划任务启动时只显示托盘图标，主动双击 EXE 时正常打开主界面。
 8. 关闭窗口后，应用默认继续在系统托盘运行；右键托盘图标可打开主界面或退出应用。
 
-从“局域网设备助手”升级后，Windows 中的新通知使用 LanPod 名称与图标，并自动沿用旧通知的开关偏好。通知中心保留的旧通知仍归属原来的发送方。
+从“局域网设备助手”升级后，Windows 中的新通知使用 LanBuddy 名称与图标，并自动沿用旧通知的开关偏好。通知中心保留的旧通知仍归属原来的发送方。
 
-启动后，软件目录中只有 `LanPod.exe` 和 `Data` 文件夹。设置、设备历史、窗口位置、路由器密码、日志及展开的运行依赖均位于 `Data`。移动或备份时将这两项一起复制。升级时先退出程序，替换 `LanPod.exe` 并保留 `Data`。首次从旧版升级时，程序自动导入当前 Windows 用户的旧设置、设备历史和已保存密码，核验保存完整后清理旧存储及旧凭据。旧资料与当前 `Data` 不一致时保留旧来源，并将原因写入 `Data\migration.log`。
+启动后，软件目录中只有 `LanBuddy.exe` 和 `Data` 文件夹。设置、设备历史、窗口位置、路由器密码、日志及展开的运行依赖均位于 `Data`。移动或备份时将这两项一起复制。升级时先退出程序，替换 `LanBuddy.exe` 并保留 `Data`。首次从旧版升级时，程序自动导入当前 Windows 用户的旧设置、设备历史和已保存密码，核验保存完整后清理旧存储及旧凭据。旧资料与当前 `Data` 不一致时保留旧来源，并将原因写入 `Data\migration.log`。
 
 程序启动时自动完成 Windows 通知登记；在设置中开启开机自启后，程序自动创建当前用户的登录任务。移动目录后启动一次，程序会更新通知点击路径和已启用的自启动任务。首次使用局域网访问、升级或移动目录后，Windows 可能要求重新授权应用的防火墙规则。
 
@@ -73,13 +75,13 @@
 
 ## 本地构建
 
-运行 `scripts\build.ps1` 构建，运行 `scripts\publish.ps1` 将完整运行依赖封装为单个 Release EXE，再运行 `scripts\package-portable.ps1` 生成便携 ZIP。脚本优先使用项目内 `.tools\dotnet` SDK，发布目录为 `dist\LanPod`。该目录应只包含 `LanPod.exe`；打包时不包含运行生成的 `Data`。
+运行 `scripts\build.ps1` 构建，运行 `scripts\publish.ps1` 将完整运行依赖封装为单个 Release EXE，再运行 `scripts\package-portable.ps1` 生成便携 ZIP。脚本优先使用项目内 `.tools\dotnet` SDK，发布目录为 `dist\LanBuddy`。该目录应只包含 `LanBuddy.exe`；打包时不包含运行生成的 `Data`。
 
 托盘原生模块和便携启动器使用 LLVM-MinGW 的 `clang++`（x86-64、C++20）构建。可将编译器加入 `PATH`，或用环境变量 `LAN_TRAY_CXX` 指定完整路径；资源编译器 `llvm-rc.exe` 应位于同一目录。MSBuild 自动调用 `scripts\build-native-tray.ps1`。发布脚本使用 Windows 自带的 `makecab.exe` 封装运行依赖，启动器通过 Windows Cabinet API 展开至程序目录内。运行软件不需要安装编译器。
 
-应用图标由 `scripts\GenerateIcon.ps1` 生成，源文件输出到 `src\LanPod.App\Assets\AppIcon.ico`。
+应用图标由 `scripts\GenerateIcon.ps1` 生成，源文件输出到 `src\LanBuddy.App\Assets\AppIcon.ico`。
 
-流量图用高斯加权显示趋势，以三次 B 样条平滑连接。短时尖峰会变矮、变宽。悬停圆点沿趋势线移动，提示数字和实时速率显示原始采样值。用于回归对照的 Apache ECharts 6.0.0 算法说明见 [ThirdParty/echarts](src/LanPod.App/ThirdParty/echarts/UPSTREAM.md)。
+流量图用高斯加权显示趋势，以三次 B 样条平滑连接。短时尖峰会变矮、变宽。悬停圆点沿趋势线移动，提示数字和实时速率显示原始采样值。用于回归对照的 Apache ECharts 6.0.0 算法说明见 [ThirdParty/echarts](src/LanBuddy.App/ThirdParty/echarts/UPSTREAM.md)。
 
 ## 许可证
 

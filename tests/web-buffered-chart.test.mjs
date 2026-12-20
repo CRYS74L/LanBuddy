@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ChartTimeline, ChartSamplingClock, trafficViewportScale, trafficSeries, trafficCurveValue, sampleSegments, TRAFFIC_DATA_UPDATE_MS, ChartValueMotion } from "../src/LanPod.App/Web/chart.js";
+import { ChartTimeline, ChartSamplingClock, trafficViewportScale, trafficSeries, trafficCurveValue, sampleSegments, TRAFFIC_DATA_UPDATE_MS, ChartValueMotion } from "../src/LanBuddy.App/Web/chart.js";
 
-import { rate } from "../src/LanPod.App/Web/ui.js";
+import { rate } from "../src/LanBuddy.App/Web/ui.js";
 
 test("a tiny Gaussian tail keeps distinct ticks until it leaves the window",()=>{
   for(const range of [1,5,10])for(const direction of ["upload","download"]){
