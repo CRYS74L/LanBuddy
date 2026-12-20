@@ -79,10 +79,10 @@ internal static class HistoryRowLayoutRegression
                         Require(next.Clip?.IsEmpty() == true, "A collapsed row still casts a shadow above the button.");
                     var toggle = window.OlderHistoryToggle;
                     var shadow = (RoundedCardBorder)toggle.Template.FindName("CircleShadow", toggle);
-                    Require(shadow.ShadowColor.A == (mode == ThemeService.DarkMode ? 54 : 15) &&
+                    Require(shadow.ShadowColor.A == (mode == ThemeService.DarkMode ? 34 : 15) &&
                             shadow.ShadowColor == window.SessionHistoryCard.ShadowColor &&
                             badges.All(b => b is RoundedCardBorder { ShadowKind: CardShadowKind.Duration } badge &&
-                                badge.ShadowColor.A == (mode == ThemeService.DarkMode ? 72 : 20)),
+                                badge.ShadowColor.A == (mode == ThemeService.DarkMode ? 42 : 20)),
                         "History action, card or duration shadow does not follow the theme.");
                     for (var i = 1; i < badges.Take(3).Count(); i++)
                     {
@@ -242,7 +242,11 @@ internal static class HistoryRowLayoutRegression
                 double peak = 0;
                 for (int i = tail; i < 22 * scale; i++)
                     peak = Math.Max(peak, Math.Abs(Mean(i) - Mean(i + 1)));
-                Console.WriteLine($"Shadow {backdrop} DPI={scale} bottom={bottom} max tail step={peak:F3}");
+                var depth = background - Mean(0);
+                var total = Enumerable.Range(0, (int)(22 * scale)).Sum(i => background - Mean(i)) / scale;
+                Console.WriteLine($"Shadow {backdrop} DPI={scale} bottom={bottom} max tail step={peak:F3}, depth={depth:F2}, total={total:F2}");
+                Require(depth <= 3.5 && total < (bottom ? 22 : 15),
+                    $"Excessive dark halo at {scale}: bottom={bottom}, depth={depth:F2}, total={total:F2}");
                 Require(background - Mean(0) >= 1.5 && background - Mean(tail) > .35 &&
                         Math.Abs(background - Mean((int)(22 * scale))) < .1 && peak < .85,
                     $"Abrupt or missing layered shadow at {scale}: bottom={bottom}, step={peak:F3}");
@@ -325,8 +329,16 @@ internal static class HistoryRowLayoutRegression
         VerifyBlend(alternate.R);
         Require(Math.Abs(Red(200, 60) - original) > 60, "The card must transmit the backdrop.");
         image.CopyPixels(pixels, 480 * 4, 0);
-        Require(Red(200, 128) < Red(200, 135) && Red(200, 135) < backdrop.R && Red(200, 149) == backdrop.R,
+        // A dithered tail includes untouched pixels. Measure the whole straight
+        // edge, then check every column at the face and beyond the tail.
+        double MeanRed(int y) => Enumerable.Range(80, 320).Average(x => Red(x, y));
+        Console.WriteLine($"Shadow profile {mode}: {MeanRed(128):F2}, {MeanRed(135):F2}, {MeanRed(149):F2}; center={Red(200,135)}");
+        Require(MeanRed(128) < MeanRed(132) && MeanRed(132) < MeanRed(135) &&
+                MeanRed(135) < backdrop.R && MeanRed(149) == backdrop.R,
             "Shadow must decay to the original backdrop.");
+        for (int x = 80; x < 400; x++)
+            Require(Red(x, 128) < Red(x, 135) && Red(x, 135) <= backdrop.R && Red(x, 149) == backdrop.R,
+                $"Shadow discontinuity at column {x}.");
         for (int y = 128; y < 150; y++)
         {
             Require(Math.Abs(Red(200, y + 1) - Red(200, y)) <= 2, "Hard shadow boundary.");

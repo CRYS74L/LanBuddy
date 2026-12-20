@@ -23,6 +23,13 @@ internal static class CardShadow
             CardShadowKind.Inset or CardShadowKind.Indicator => (5, 0),
             _ => (12, 2)
         };
+        // On dark Mica the overlapping lower edges read as a solid rim.
+        // Keep the outer projection close to the face without changing the slider.
+        if (alpha >= 32 && offset > 0)
+        {
+            blur -= 2;
+            offset--;
+        }
         var inset = kind == CardShadowKind.Inset;
         // Build the mask at display resolution. A stretched two-pixel strip would
         // turn each shade in the tail into a line spanning the entire card.
@@ -46,7 +53,8 @@ internal static class CardShadow
             outside.Children.Add(face);
             dc.PushClip(outside);
         }
-        box.Offset(0, offset);
+        // A half-pixel offset resamples the dither at 150% scale, reintroducing bands.
+        box.Offset(0, alpha >= 32 ? Math.Round(offset * dpi) / dpi : offset);
         double[] Cuts(double start, double length, int pixels) => pixels <= 2 * shape.Cap
             ? [start - pad, start + length + pad]
             : [start - pad, start + cap, start + length - cap, start + length + pad];
@@ -132,7 +140,8 @@ internal static class CardShadow
     {
         if (opacity <= 0) return 0;
         double threshold = (52.982 * ((0.06711056 * x + 0.00583715 * y) % 1)) % 1;
-        if (alpha < 54) return (byte)Math.Floor(opacity + threshold);
+        // Light surfaces and the 31/255 selection indicator retain fine alpha steps.
+        if (alpha < 32) return (byte)Math.Floor(opacity + threshold);
 
         // Near zero, distribute a single visible shade. Farther in, blend
         // toward a continuous threshold range to avoid a second set of bands.

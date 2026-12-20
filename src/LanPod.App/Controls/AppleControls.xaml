@@ -64,7 +64,7 @@
         </Setter>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="controls:SegmentedControl">
             <Grid>
-                <controls:RoundedCardBorder CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource CapsuleRadius}}" Background="{DynamicResource SegmentTrackBrush}" ShadowKind="Inset" ShadowColor="{DynamicResource CardShadowColor}"/>
+                <controls:RoundedCardBorder CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource CapsuleRadius}}" Background="{DynamicResource SegmentTrackBrush}" ShadowKind="Inset" ShadowColor="{DynamicResource SegmentInsetColor}"/>
                 <Grid Margin="{x:Static controls:SegmentedControl.TrackPadding}">
                     <controls:RoundedCardBorder x:Name="PART_Indicator" ShadowKind="Indicator" ShadowColor="#1F000000" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource CapsuleRadius}}" HorizontalAlignment="Left" Background="{DynamicResource SegmentSelectionBrush}" IsHitTestVisible="False"/>
                     <ItemsPresenter/>

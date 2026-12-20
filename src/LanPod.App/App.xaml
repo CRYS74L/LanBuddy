@@ -90,6 +90,7 @@
             <Color x:Key="TimelineOnlineDotColor">#6CE09B</Color>
             <Color x:Key="TimelineOfflineDotColor">#FF9183</Color>
             <Color x:Key="TimelineItemColor">#40FFFFFF</Color>
+            <Color x:Key="SegmentInsetColor">#0F000000</Color>
             <Color x:Key="CardShadowColor">#0F000000</Color>
             <Color x:Key="DurationShadowColor">#14000000</Color>
             <Color x:Key="TimelineItemBorderColor">#70D6D6D6</Color>
