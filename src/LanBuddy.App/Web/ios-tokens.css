@@ -2,9 +2,16 @@
 :root,
 html[data-theme="Light"] {
   --page-background: #f2f2f2;
-  --surface-level-one: #f6f6f6;
-  --surface-level-two: #fafafa;
-  --surface-level-three: #ffffff;
+  --text: #202020;
+  --muted-text: #6f6f6f;
+  --section-title: #4c4c4c;
+  --studio-text: #242424;
+  --segment-inactive-text: #727272;
+  --traffic-chart-label: #848484;
+  --footer-icon-hover: #5c5c5c;
+  --surface-level-one: #f9f9f9;
+  --surface-level-two: #fdfdfd;
+  --surface-level-three: #fefefe;
   --ios-card-radius: 26.6667px;
   --ios-outer-card-radius: calc(var(--ios-card-radius) + 12px);
   --section-title-card-gap: 11px;
@@ -43,10 +50,17 @@ html[data-theme="Light"] {
   --glass-edge: #ffffff;
 }
 html[data-theme="Dark"] {
-  --page-background: #1c1c1c;
-  --surface-level-one: #2c2c2c;
-  --surface-level-two: #3d3d3d;
-  --surface-level-three: #4e4e4e;
+  --page-background: #101010;
+  --text: #f5f5f5;
+  --muted-text: #b4b4b4;
+  --section-title: #d7d7d7;
+  --studio-text: #f5f5f5;
+  --segment-inactive-text: #b1b1b1;
+  --traffic-chart-label: #a6a6a6;
+  --footer-icon-hover: #fbfbfb;
+  --surface-level-one: #1f1f1f;
+  --surface-level-two: #262626;
+  --surface-level-three: #333333;
   --duration-shadow: #00000048;
   --card-shadow: #00000036;
   --history-outline: #454545;
