@@ -731,9 +731,10 @@ img {
   stop-color: var(--traffic-upload);
 }
 .cursor-rule {
-  stroke: var(--muted-text);
-  stroke-width: 0.8;
-  opacity: 0.7;
+  stroke: var(--traffic-chart-label);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  opacity: 0.72;
   fill: none;
 }
 .download-point {

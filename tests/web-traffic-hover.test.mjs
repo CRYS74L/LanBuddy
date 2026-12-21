@@ -12,6 +12,7 @@ test("hover motion shares one interruptible timeline without tweening displayed 
   const middle=motion.update(2,second,true,true,1090,160);
   assert.ok(middle.x>100&&middle.x<300);
   const progress=(middle.x-first.x)/(second.x-first.x);
+  assert.equal(progress, 0.875, "desktop cubic ease-out at half duration");
   assert.ok(Math.abs((middle.downloadY-first.downloadY)/(second.downloadY-first.downloadY)-progress)<1e-10);
   assert.ok(Math.abs((middle.tooltipX-first.tooltipX)/(second.tooltipX-first.tooltipX)-progress)<1e-10);
   assert.deepEqual(motion.update(3,first,true,true,1090,160),middle);
@@ -57,14 +58,21 @@ test("touch follows X across the full chart height and keeps capture across miss
     width: 400, height: 200, left: 40, right: 360, top: 20, bottom: 160,
     start: 0, end: 40000, sampleInterval: 5,
     samples: [5000, 10000, 30000].map(time => ({ time, download: 100 })),
-    touch: { id: 7 }, hoverMotion: new chart.ChartHoverMotion(), drawCursor() {},
+    touch: { id: 7 }, hoverMotion: new chart.ChartHoverMotion(),
+    drawCursor() {
+      if (this.cursor != null)
+        this.frame = this.hoverMotion.update(this.cursor,
+          { x: this.cursor, uploadY: 0, downloadY: 0, tooltipX: 0, tooltipY: 0 },
+          false, true, 0);
+    },
   });
-  for (const [clientX, clientY, expected] of [
-    [50, 21, 5000], [50, 119, 5000], [70, 55, 10000],
-    [110, 55, null], [150, 55, 30000], [70, 55, 10000],
+  for (const [clientX, clientY, expected, initialX] of [
+    [50, 21, 5000, 5000], [50, 119, 5000, 5000], [70, 55, 10000, 5000],
+    [110, 55, null], [150, 55, 30000, 30000], [70, 55, 10000, 30000],
   ]) {
     view.select({ pointerType: "touch", pointerId: 7, clientX, clientY });
     assert.equal(view.cursor, expected);
     assert.equal(view.touch.id, 7);
+    if (expected != null) assert.equal(view.frame.x, initialX);
   }
 });

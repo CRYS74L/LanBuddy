@@ -470,9 +470,7 @@ export class TrafficChart {
         this.select(e);
     });
     element.addEventListener("pointerup", (e) => {
-      if (this.touch?.id !== e.pointerId) return;
-      this.select(e);
-      this.releasePointer(e.pointerId);
+      if (this.touch?.id === e.pointerId) this.clear();
     });
     element.addEventListener("lostpointercapture", (e) => {
       if (this.touch?.id === e.pointerId) this.clear();
@@ -642,7 +640,6 @@ export class TrafficChart {
       this.hideCursor();
       return;
     }
-    if(e.pointerType!=="mouse")this.hoverMotion.reset();
     this.cursor = this.samples[index].receivedTime??this.samples[index].time;
     this.drawCursor();
   }
