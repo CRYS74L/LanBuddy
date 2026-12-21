@@ -455,10 +455,10 @@ img {
   background: #999;
 }
 .connection-indicator.connected {
-  background: #5fdb9e4d;
+  background: color-mix(in srgb, var(--connection-pulse) 30%, transparent);
 }
 .connection-indicator.connected > i {
-  background: #5fdb9e;
+  background: var(--connection-pulse);
 }
 .circle-button {
   width: 36px;

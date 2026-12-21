@@ -87,6 +87,7 @@
             <Color x:Key="StatusOfflineColor">#A8FCE8E8</Color>
             <Color x:Key="StatusOnlineTextColor">#14794A</Color>
             <Color x:Key="StatusOfflineTextColor">#B64141</Color>
+            <Color x:Key="ConnectionPulseColor">#59CF8A</Color>
             <Color x:Key="TimelineOnlineDotColor">#6CE09B</Color>
             <Color x:Key="TimelineOfflineDotColor">#FF9183</Color>
             <Color x:Key="TimelineItemColor">#40FFFFFF</Color>
@@ -155,6 +156,7 @@
             <SolidColorBrush x:Key="StatusOfflineBrush" Color="{StaticResource StatusOfflineColor}"/>
             <SolidColorBrush x:Key="StatusOnlineTextBrush" Color="{StaticResource StatusOnlineTextColor}"/>
             <SolidColorBrush x:Key="StatusOfflineTextBrush" Color="{StaticResource StatusOfflineTextColor}"/>
+            <SolidColorBrush x:Key="ConnectionPulseBrush" Color="{StaticResource ConnectionPulseColor}"/>
             <SolidColorBrush x:Key="TimelineOnlineDotBrush" Color="{StaticResource TimelineOnlineDotColor}"/>
             <SolidColorBrush x:Key="TimelineOfflineDotBrush" Color="{StaticResource TimelineOfflineDotColor}"/>
             <SolidColorBrush x:Key="TimelineItemBrush" Color="{StaticResource TimelineItemColor}"/>

@@ -939,8 +939,19 @@ var iconLeft = window.ShellAppIcon.TranslatePoint(new Point(),window.SidebarExpa
             Check(lateSamples.Count>0 && lateSamples.All(value=>value>1.001),"呼气覆盖整个一秒周期，末段不提前停住");
             Check(samples.Select(v=>Math.Round(v,3)).Distinct().Count()>10,"呼吸包含连续中间帧");
         }
-        var green=((SolidColorBrush)window.ConnectionDot.Fill).Color;
-        Check(green == System.Windows.Media.Color.FromRgb(95, 219, 158),"已连接呼吸灯须使用两端统一的自选绿色");
+        var activeClock=clockField.GetValue(window);
+        foreach (var mode in new[] { ThemeService.LightMode, ThemeService.DarkMode, ThemeService.LightMode })
+        {
+            ThemeService.Apply(mode);
+            Pump(40);
+            var expected = mode == ThemeService.DarkMode
+                ? System.Windows.Media.Color.FromRgb(50, 202, 127)
+                : System.Windows.Media.Color.FromRgb(89, 207, 138);
+            Check(((SolidColorBrush)window.ConnectionDot.Fill).Color == expected &&
+                  ((SolidColorBrush)window.ConnectionHalo.Fill).Color == expected,
+                  $"已连接呼吸灯和光晕同步切换主题 {mode}");
+            Require(ReferenceEquals(activeClock, clockField.GetValue(window)), "主题切换不重启呼吸动画");
+        }
         Require(window.ConnectionHalo.Opacity==.3 && Math.Abs(window.ConnectionDot.Width/window.ConnectionHalo.Width-.6)<.001,"状态灯必须匹配 SVG 的外圈透明度和内外圈比例");
         Require(window.ConnectionIndicator.Width==16 && window.ConnectionHalo.Width==16 && window.ConnectionDot.Width==9.6,"状态灯两层必须整体缩小 20%");
         Require(ReferenceEquals(window.ConnectionHalo.RenderTransform,window.ConnectionDot.RenderTransform),"SVG 双层圆点必须同步呼吸");

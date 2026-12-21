@@ -571,7 +571,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void PulseConnectionDot()
     {
         SetConnectionStatus("已连接");
-        ConnectionDot.Fill = new SolidColorBrush(MediaColor.FromRgb(95, 219, 158));
+        ConnectionDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "ConnectionPulseBrush");
         if (ConnectionDot.RenderTransform is not ScaleTransform scale)
         {
             ConnectionDot.RenderTransformOrigin = new System.Windows.Point(.5, .5);

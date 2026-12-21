@@ -71,6 +71,7 @@
   --status-offline: #FCE8E8A8;
   --status-online-text: #14794A;
   --status-offline-text: #B64141;
+  --connection-pulse: #59CF8A;
   --timeline-online-dot: #6CE09B;
   --timeline-offline-dot: #FF9183;
   --timeline-item: #FFFFFF40;
@@ -161,6 +162,7 @@ html[data-theme="Dark"] {
   --status-offline: #5A303A7E;
   --status-online-text: #9DE3BE;
   --status-offline-text: #FFB6B6;
+  --connection-pulse: #32CA7F;
   --timeline-online-dot: #6CE09B;
   --timeline-offline-dot: #FF9183;
   --timeline-item: #2E2E2EB0;
