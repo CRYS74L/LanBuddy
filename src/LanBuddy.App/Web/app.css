@@ -682,6 +682,7 @@ img {
   overflow: visible;
 }
 .traffic-chart {
+  touch-action: pan-y pinch-zoom;
   height: 100%;
   width: 100%;
   position: relative;

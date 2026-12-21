@@ -1771,10 +1771,11 @@ for (const el of document.querySelectorAll(".scroll-pane,.device-list")) {
   });
   el.addEventListener(
     "touchmove",
-    () => {
+    (event) => {
       stopScrollMotion(el);
       closeAllRangeTips(true);
-      chart.clear();
+      if (!event.target.closest("#traffic-chart") || event.touches.length !== 1)
+        chart.clear();
     },
     { passive: true },
   );

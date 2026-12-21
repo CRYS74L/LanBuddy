@@ -455,30 +455,24 @@ export class TrafficChart {
     svg.insertBefore(plot,svg.querySelector(".chart-cursor"));
     element.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
-      this.select(e);
-      if (e.pointerType !== "mouse" && this.cursor != null) {
-        this.touch = {
-          id: e.pointerId,
-          x: e.clientX,
-          y: e.clientY,
-          moved: false,
-        };
+      if (e.pointerType !== "mouse") {
+        if (!e.isPrimary) {
+          this.clear();
+          return;
+        }
+        this.touch = { id: e.pointerId };
         element.setPointerCapture(e.pointerId);
       }
+      this.select(e);
     });
     element.addEventListener("pointermove", (e) => {
-      if (
-        this.touch?.id === e.pointerId &&
-        Math.hypot(e.clientX - this.touch.x, e.clientY - this.touch.y) > 8
-      )
-        this.touch.moved = true;
-      if (e.pointerType === "mouse" || e.buttons) this.select(e);
+      if (e.pointerType === "mouse" || this.touch?.id === e.pointerId)
+        this.select(e);
     });
     element.addEventListener("pointerup", (e) => {
-      const moved = this.touch?.id === e.pointerId && this.touch.moved;
+      if (this.touch?.id !== e.pointerId) return;
+      this.select(e);
       this.releasePointer(e.pointerId);
-      if (moved) this.clear();
-      // A stationary touch retains its inspected sample until scroll/navigation.
     });
     element.addEventListener("lostpointercapture", (e) => {
       if (this.touch?.id === e.pointerId) this.clear();
@@ -636,11 +630,16 @@ export class TrafficChart {
     const localX =
       ((e.clientX - rect.left) * this.width) / Math.max(1, rect.width);
     const localY = ((e.clientY - rect.top) * this.height) / Math.max(1, rect.height);
-    if(localX<this.left||localX>this.right||localY<this.top||localY>this.bottom){this.clear();return;}
-    const target=this.start+(localX-this.left)/(this.right-this.left)*(this.end-this.start);
+    const touch = this.touch != null && this.touch.id === e.pointerId;
+    if (!touch && (localX < this.left || localX > this.right || localY < this.top || localY > this.bottom)) {
+      this.clear();
+      return;
+    }
+    const x = Math.max(this.left, Math.min(this.right, localX));
+    const target=this.start+(x-this.left)/(this.right-this.left)*(this.end-this.start);
     const index=trafficHoverSample(this.samples,target,this.start,this.end,this.sampleInterval);
     if (index == null || this.width < 100 || this.height < 80) {
-      this.clear();
+      this.hideCursor();
       return;
     }
     if(e.pointerType!=="mouse")this.hoverMotion.reset();
@@ -649,6 +648,9 @@ export class TrafficChart {
   }
   clear() {
     this.releasePointer(this.touch?.id);
+    this.hideCursor();
+  }
+  hideCursor() {
     this.cursor = null;
     this.hoverMotion.reset();
     this.drawCursor();

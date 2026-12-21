@@ -50,3 +50,21 @@ test("hover never selects a buffered future point or bridges a sampling interrup
   assert.equal(chart.trafficHoverSample(points, -1, 0, 35000, 5), null);
   assert.equal(chart.trafficHoverSample([{ time: 1000, placeholder: true }, { time: 2000, download: null, upload: null }], 1800, 0, 5000, 5), null);
 });
+
+test("touch follows X across the full chart height and keeps capture across missing data", () => {
+  const view = Object.assign(Object.create(chart.TrafficChart.prototype), {
+    el: { getBoundingClientRect: () => ({ left: 10, top: 20, width: 200, height: 100 }) },
+    width: 400, height: 200, left: 40, right: 360, top: 20, bottom: 160,
+    start: 0, end: 40000, sampleInterval: 5,
+    samples: [5000, 10000, 30000].map(time => ({ time, download: 100 })),
+    touch: { id: 7 }, hoverMotion: new chart.ChartHoverMotion(), drawCursor() {},
+  });
+  for (const [clientX, clientY, expected] of [
+    [50, 21, 5000], [50, 119, 5000], [70, 55, 10000],
+    [110, 55, null], [150, 55, 30000], [70, 55, 10000],
+  ]) {
+    view.select({ pointerType: "touch", pointerId: 7, clientX, clientY });
+    assert.equal(view.cursor, expected);
+    assert.equal(view.touch.id, 7);
+  }
+});
