@@ -180,7 +180,7 @@ function renderConnection() {
   if (healthy && s.refreshedAt) {
     const value = clock(s.refreshedAt),
       status = $("connection-status");
-    rollingText(status, t("{0} 更新", value));
+    rollingText(status, t("更新于 {0:HH:mm:ss}").replace("{0:HH:mm:ss}", value));
   } else text("connection-status", s?.connection || "尚未连接");
 }
 function renderList(force = false) {

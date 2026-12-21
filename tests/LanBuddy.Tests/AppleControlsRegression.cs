@@ -940,7 +940,7 @@ var iconLeft = window.ShellAppIcon.TranslatePoint(new Point(),window.SidebarExpa
             Check(samples.Select(v=>Math.Round(v,3)).Distinct().Count()>10,"呼吸包含连续中间帧");
         }
         var green=((SolidColorBrush)window.ConnectionDot.Fill).Color;
-        Check(green.G<190 && green.G>150,"连接绿降低亮度并保留状态辨识");
+        Check(green == System.Windows.Media.Color.FromRgb(95, 219, 158),"已连接呼吸灯须使用两端统一的自选绿色");
         Require(window.ConnectionHalo.Opacity==.3 && Math.Abs(window.ConnectionDot.Width/window.ConnectionHalo.Width-.6)<.001,"状态灯必须匹配 SVG 的外圈透明度和内外圈比例");
         Require(window.ConnectionIndicator.Width==16 && window.ConnectionHalo.Width==16 && window.ConnectionDot.Width==9.6,"状态灯两层必须整体缩小 20%");
         Require(ReferenceEquals(window.ConnectionHalo.RenderTransform,window.ConnectionDot.RenderTransform),"SVG 双层圆点必须同步呼吸");

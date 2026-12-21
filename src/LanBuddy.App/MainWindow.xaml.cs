@@ -544,12 +544,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _lanWebServer?.SetConnection(state);
         DispatchMonitoringUpdate(() =>
         {
+            if (state == "已连接")
+            {
+                PulseConnectionDot();
+                return;
+            }
             SetConnectionStatus(state);
-            ConnectionDot.Fill = state == "已连接"
-                ? new SolidColorBrush(MediaColor.FromRgb(77, 178, 128))
-                : new SolidColorBrush(MediaColor.FromRgb(234, 139, 20));
-            if (state != "已连接") ResetConnectionPulse();
-            else PulseConnectionDot();
+            ConnectionDot.Fill = new SolidColorBrush(MediaColor.FromRgb(234, 139, 20));
+            ResetConnectionPulse();
         });
     }
 
@@ -569,7 +571,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void PulseConnectionDot()
     {
         SetConnectionStatus("已连接");
-        ConnectionDot.Fill = new SolidColorBrush(MediaColor.FromRgb(77, 178, 128));
+        ConnectionDot.Fill = new SolidColorBrush(MediaColor.FromRgb(95, 219, 158));
         if (ConnectionDot.RenderTransform is not ScaleTransform scale)
         {
             ConnectionDot.RenderTransformOrigin = new System.Windows.Point(.5, .5);
