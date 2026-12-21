@@ -1,17 +1,16 @@
-/* Opaque content surfaces sampled from the user's iOS reference screenshots.
-   Glass belongs to navigation controls, not to wallpaper behind the content. */
+/* Neutral surfaces retain the original lightness hierarchy. */
 :root,
 html[data-theme="Light"] {
-  --page-background: #f2f2f6;
-  --surface-level-one: #f7f7fa;
-  --surface-level-two: #fcfcfd;
+  --page-background: #f2f2f2;
+  --surface-level-one: #f7f7f7;
+  --surface-level-two: #fcfcfc;
   --surface-level-three: #ffffff;
   --ios-card-radius: 26.6667px;
   --ios-outer-card-radius: calc(var(--ios-card-radius) + 12px);
   --section-title-card-gap: 11px;
   --duration-shadow: #00000014;
   --card-shadow: #0000000f;
-  --history-outline: #dcdce0;
+  --history-outline: #dcdcdc;
   --mica-card: var(--device-list-item);
   --surface: var(--surface-level-two);
   --surface-strong: var(--surface-level-three);
@@ -22,33 +21,35 @@ html[data-theme="Light"] {
   --device-list-item: var(--surface-level-one);
   --device-list-item-selected: #ffffff;
   --device-list-item-hover: #fafafa;
-  --device-list-item-selected-hover: #f5f5f7;
-  --segment-track: #e9e9ec;
+  --device-list-item-selected-hover: #f5f5f5;
+  --control-hover: #f8f8f8;
+  --switch-off: #d1d1d1b3;
+  --segment-track: #e9e9e9;
   --segment-selection: #ffffff;
   --border: #00000012;
   --input-border: #00000012;
   --timeline-item-border: #0000000a;
   --footer-button-border: #00000020;
   --footer-hover: #ffffff;
-  --footer-pressed: #e9e9ec;
+  --footer-pressed: #e9e9e9;
   --studio-surface: #ffffff;
-  --studio-hover: #f2f2f6;
+  --studio-hover: #f2f2f2;
   --control: #ffffff;
   --tool-tip: #ffffff;
   --scroll-thumb: #00000030;
   --scroll-thumb-hover: #00000070;
-  --fade-surface: #f2f2f6;
+  --fade-surface: var(--page-background);
   --navigation-glass: linear-gradient(#ffffffee, #ffffff88);
   --glass-edge: #ffffff;
 }
 html[data-theme="Dark"] {
-  --page-background: #1c1c1d;
-  --surface-level-one: #2c2c2d;
-  --surface-level-two: #3a3a3c;
-  --surface-level-three: #48484a;
+  --page-background: #1c1c1c;
+  --surface-level-one: #2c2c2c;
+  --surface-level-two: #3a3a3a;
+  --surface-level-three: #484848;
   --duration-shadow: #00000048;
   --card-shadow: #00000036;
-  --history-outline: #454548;
+  --history-outline: #454545;
   --mica-card: var(--device-list-item);
   --surface: var(--surface-level-two);
   --surface-strong: var(--surface-level-three);
@@ -56,24 +57,24 @@ html[data-theme="Dark"] {
   --timeline-item: var(--surface-level-two);
   --timeline-duration: var(--surface-level-three);
   --device-list-item: var(--surface-level-one);
-  --device-list-item-selected: #3e3e41;
-  --device-list-item-hover: #363638;
-  --device-list-item-selected-hover: #414144;
-  --segment-track: #2c2c2d;
-  --segment-selection: #3e3e41;
+  --device-list-item-selected: #3e3e3e;
+  --device-list-item-hover: #363636;
+  --device-list-item-selected-hover: #414141;
+  --segment-track: #2c2c2c;
+  --segment-selection: #3e3e3e;
   --border: #ffffff16;
   --input-border: #ffffff16;
   --timeline-item-border: #ffffff0c;
   --footer-button-border: #ffffff26;
-  --footer-hover: #48484a;
-  --footer-pressed: #555558;
-  --studio-surface: #3e3e41;
-  --studio-hover: #48484a;
-  --control: #3e3e41;
-  --tool-tip: #3e3e41;
+  --footer-hover: #484848;
+  --footer-pressed: #555555;
+  --studio-surface: #3e3e3e;
+  --studio-hover: #484848;
+  --control: #3e3e3e;
+  --tool-tip: #3e3e3e;
   --scroll-thumb: #ffffff30;
   --scroll-thumb-hover: #ffffff70;
-  --fade-surface: #1c1c1d;
-  --navigation-glass: linear-gradient(#555558c0, #3e3e41c0);
+  --fade-surface: var(--page-background);
+  --navigation-glass: linear-gradient(#555555c0, #3e3e3ec0);
   --glass-edge: #ffffff22;
 }

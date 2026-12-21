@@ -171,7 +171,7 @@ function applyTheme() {
   const actual = systemDark.matches ? "Dark" : "Light";
   document.documentElement.dataset.theme = actual;
   document.querySelector("meta[name=theme-color]").content =
-    actual === "Dark" ? "#1c1c1d" : "#f2f2f6";
+    actual === "Dark" ? "#1c1c1c" : "#f2f2f2";
 }
 function renderConnection() {
   const s = state.snapshot;
