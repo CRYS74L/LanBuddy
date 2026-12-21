@@ -2,8 +2,8 @@
 :root,
 html[data-theme="Light"] {
   --page-background: #f2f2f2;
-  --surface-level-one: #f7f7f7;
-  --surface-level-two: #fcfcfc;
+  --surface-level-one: #f6f6f6;
+  --surface-level-two: #fafafa;
   --surface-level-three: #ffffff;
   --ios-card-radius: 26.6667px;
   --ios-outer-card-radius: calc(var(--ios-card-radius) + 12px);
@@ -45,8 +45,8 @@ html[data-theme="Light"] {
 html[data-theme="Dark"] {
   --page-background: #1c1c1c;
   --surface-level-one: #2c2c2c;
-  --surface-level-two: #3a3a3a;
-  --surface-level-three: #484848;
+  --surface-level-two: #3d3d3d;
+  --surface-level-three: #4e4e4e;
   --duration-shadow: #00000048;
   --card-shadow: #00000036;
   --history-outline: #454545;
