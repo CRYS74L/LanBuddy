@@ -170,6 +170,7 @@
   <data name="MM 月 dd 日" xml:space="preserve"><value>MM 月 dd 日</value></data>
   <data name="MM 月 dd 日 HH:mm" xml:space="preserve"><value>MM 月 dd 日 HH:mm</value></data>
   <data name="yyyy 年 MM 月 dd 日 HH:mm:ss" xml:space="preserve"><value>yyyy 年 MM 月 dd 日 HH:mm:ss</value></data>
+  <data name="yyyy年MM月dd日  HH:mm:ss" xml:space="preserve"><value>yyyy年MM月dd日  HH:mm:ss</value></data>
   <data name="手机" xml:space="preserve"><value>スマートフォン</value></data>
   <data name="平板电脑" xml:space="preserve"><value>タブレット</value></data>
   <data name="笔记本电脑" xml:space="preserve"><value>ノート PC</value></data>

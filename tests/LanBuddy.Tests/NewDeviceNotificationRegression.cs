@@ -125,7 +125,7 @@ internal static class NewDeviceNotificationRegression
                     platform.Delivered[0].Title.Contains(first.DisplayName) && !platform.Delivered[0].Message.Contains(first.MacAddress) &&
                     !platform.Delivered[0].Message.Contains("MAC", StringComparison.OrdinalIgnoreCase),
                     "New-device queue did not submit one correctly identified Windows notification.");
-                Require(platform.Delivered[0].Message == LanBuddy.ViewModels.DeviceItemViewModel.FormatTimestamp(first.OccurredAt),
+                Require(platform.Delivered[0].Message == "2026年10月05日  12:00:00",
                     "New-device notification body must contain only the timestamp.");
                 Require(platform.SingleLineText[0] && !platform.Delivered[0].Message.Contains('\n'),
                     "New-device notification was not limited to one title and one time line.");

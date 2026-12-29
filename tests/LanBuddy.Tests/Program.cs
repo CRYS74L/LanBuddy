@@ -2372,8 +2372,8 @@ int RunNotificationOnceRegression()
     else if (platform.Delivered[0].Title != "Windows 系统通知测试" ||
              platform.Delivered[1].Title != "离线测试设备 已离线" ||
              platform.Delivered[2].Title != "上线测试设备 已上线" ||
-             !platform.Delivered[1].Message.Equals("2026\u2009年\u200908\u2009月\u200928\u2009日 20:41:13", StringComparison.Ordinal) ||
-             !platform.Delivered[2].Message.Equals("2026\u2009年\u200908\u2009月\u200928\u2009日 20:42:13", StringComparison.Ordinal))
+             !platform.Delivered[1].Message.Equals("2026年08月28日  20:41:13", StringComparison.Ordinal) ||
+             !platform.Delivered[2].Message.Equals("2026年08月28日  20:42:13", StringComparison.Ordinal))
     {
         failures.Add("单通道投递必须保留设置测试、离线、上线的正确标题和发生时间；实际投递：" +
             string.Join(" | ", platform.Delivered.Select(item => $"{item.Title} / {item.Message}")));
