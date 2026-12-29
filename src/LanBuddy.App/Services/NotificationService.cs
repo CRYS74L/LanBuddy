@@ -164,7 +164,7 @@ public sealed class NotificationService : IDisposable
         var state = LocalizationService.Text(isOnline ? "已上线" : "已离线");
         return Show(
             title: $"{displayName} {state}",
-            message: LocalizationService.Format("发生时间：{0}", ViewModels.DeviceItemViewModel.FormatTimestamp(occurredAt)),
+            message: ViewModels.DeviceItemViewModel.FormatTimestamp(occurredAt),
             argumentName: "device",
             argumentValue: displayName);
     }
@@ -172,7 +172,7 @@ public sealed class NotificationService : IDisposable
     public NotificationDeliveryResult ShowNewDeviceOnline(
         string displayName, DateTimeOffset occurredAt) => Show(
         title: LocalizationService.Format("新设备上线：{0}", displayName),
-        message: LocalizationService.Format("发生时间：{0}", ViewModels.DeviceItemViewModel.FormatTimestamp(occurredAt)),
+        message: ViewModels.DeviceItemViewModel.FormatTimestamp(occurredAt),
         argumentName: "device",
         argumentValue: displayName,
         singleLineText: true);

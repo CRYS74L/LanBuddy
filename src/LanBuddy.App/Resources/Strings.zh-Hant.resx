@@ -217,7 +217,6 @@
   <data name="已上线" xml:space="preserve"><value>已上線</value></data>
   <data name="已离线" xml:space="preserve"><value>已離線</value></data>
   <data name="新设备上线：{0}" xml:space="preserve"><value>新裝置上線：{0}</value></data>
-  <data name="发生时间：{0}" xml:space="preserve"><value>發生時間：{0}</value></data>
   <data name="当前 IPv6 连接类型不是 Native" xml:space="preserve"><value>目前 IPv6 連線類型不是 Native</value></data>
   <data name="当前连接类型：{0}" xml:space="preserve"><value>目前連線類型：{0}</value></data>
   <data name="Windows 系统通知测试" xml:space="preserve"><value>Windows 系統通知測試</value></data>
