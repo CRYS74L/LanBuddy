@@ -329,7 +329,7 @@ img {
 }
 .device-filter {
   height: 40px;
-  margin: 14px 14px 14px 0;
+  margin: 14px 14px 0 0;
   --segments: 2;
 }
 .device-filter .segment-indicator {
@@ -340,12 +340,13 @@ img {
   min-height: 0;
   overflow: hidden;
   position: relative;
-  margin: -20px 0 -20px -20px;
+  /* Keep the scroll surface and its fade below the filter. */
+  margin: 0 0 -20px -20px;
 }
 .device-list {
   height: 100%;
   overflow: auto;
-  padding: 20px 14px 20px 20px;
+  padding: 14px 14px 20px 20px;
   scrollbar-gutter: stable;
   --top-fade: 0px;
   --bottom-fade: 0px;
